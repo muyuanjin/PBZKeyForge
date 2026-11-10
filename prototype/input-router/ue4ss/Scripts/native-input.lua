@@ -859,8 +859,12 @@ function NativeInput:prepare()
                             config.targets[targetName] = target
                         end
                         if isolated_deflect(backend.config.targets[name]) then config.separate_stance = true end
+                        local deflect = isolated_deflect(backend.config.targets[name])
+                        local holdRepeat = deflect and binding.trigger == "pulse"
+                            and actionPath == "/PBZDeflectSystem/Input/IA_Stance"
                         outputs[#outputs + 1] = {target = targetName, value = type(output) == "table" and output.value or nil,
-                            pulse = isolated_deflect(backend.config.targets[name])
+                            hold_repeat = holdRepeat or nil,
+                            pulse = deflect and not holdRepeat
                                 and (actionPath == "/PBZDeflectSystem/Input/IA_Deflect" or actionPath == "/PBZDeflectSystem/Input/IA_Stance") or nil}
                     end
                 else outputs[#outputs + 1] = output end

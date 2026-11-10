@@ -684,4 +684,73 @@ for _,default in ipairs({false,true}) do
     end
     check(#step(1,{})==0,"mixed move and ability requests must stop on release")
 end
+do
+    local _,_,step=rig({{id="mixed-repeat",keys={"K"},trigger="pulse",interval=.15,
+        outputs={{target="deflect",pulse=true},{target="stance",hold_repeat=true},"move","ability","a","once"}}},
+        {deflect={kind="action",path="deflect"},stance={kind="action",path="stance"},
+            move={kind="move",move_id="move",tag="move"},ability={kind="ability",tag="ability"},
+            a={kind="action",path="a"},once={kind="event",tag="once"}})
+    for _,sample in ipairs({{0,true},{.05,false},{.10,false},{.15,true},{.20,false},{.30,true}}) do
+        local events=step(sample[1],{K=1})
+        local active={}
+        for _,event in ipairs(events) do
+            if event.phase=="started" or event.phase=="triggered" then active[event.target]=true end
+        end
+        check(active.stance==true,"mixed repeat failed to maintain its paired stance")
+        for _,name in ipairs({"deflect","move","ability","a","once"}) do
+            check((active[name]==true)==sample[2],"mixed repeat ignored the interval for " .. name .. " at " .. sample[1])
+        end
+    end
+    for _,event in ipairs(step(.31,{})) do
+        check(event.phase=="completed","mixed repeat requested an output after release")
+    end
+    check(#step(.4,{})==0,"released mixed repeat continued dispatching")
+end
+
+for _,retained in ipairs({false,true}) do
+    local router,_,step=rig({
+        {id="first-repeat",keys={"K"},trigger="pulse",interval=.15,
+            outputs={{target="deflect",pulse=true},{target="stance",hold_repeat=true}}},
+        {id="second-repeat",keys={"J"},trigger="pulse",interval=.15,
+            outputs={{target="deflect",pulse=true},{target="stance",hold_repeat=true}}}
+    },{deflect={kind="action",path="deflect"},stance={kind="action",path="stance"}})
+    step(0,{K=1});step(.01,{K=1,J=1})
+    check(router.rules[2].state.pending_output_pulse,"staggered repeat did not queue its shared Deflect pulse")
+    local events=step(.02,retained and {J=1} or {})
+    local pressed,held=false,false
+    for _,event in ipairs(events) do
+        if event.target=="deflect" and event.phase=="started" then pressed=true end
+        if event.target=="stance" and event.phase=="triggered" then held=true end
+    end
+    check(pressed==retained and held==retained,"queued repeat outlived its source or lost its paired stance")
+    check(not router.rules[2].state.pending_output_pulse,"queued repeat remained pending after delivery or release")
+    events=step(.03,{})
+    for _,event in ipairs(events) do check(event.phase=="completed","released repeat dispatched a delayed press") end
+    check(#step(.04,{})==0,"staggered repeats continued after all sources released")
+end
+
+do
+    local router,_,step=rig({{id="repeat",keys={"K"},trigger="pulse",interval=.15,when="allowed",
+        outputs={{target="deflect",pulse=true},{target="stance",hold_repeat=true}}}},
+        {deflect={kind="action",path="deflect"},stance={kind="action",path="stance"}})
+    check(#step(0,{K=1},{allowed=true})==2,"repeat did not start both defense inputs")
+    local events=step(.05,{K=1},{allowed=true})
+    local held,released=false,false
+    for _,event in ipairs(events) do
+        if event.target=="stance" and event.phase=="triggered" then held=true end
+        if event.target=="deflect" and event.phase=="completed" then released=true end
+    end
+    check(held and released,"repeat failed to hold stance through the Deflect release frame")
+    events=step(.06,{K=1},{allowed=false})
+    check(#events==1 and events[1].target=="stance" and events[1].phase=="canceled",
+        "condition failure retained repeating defense")
+    check(#step(.07,{K=1},{allowed=false})==0,"blocked repeat restarted its held output")
+    events=step(.08,{K=1},{allowed=true})
+    check(#events==1 and events[1].target=="stance" and events[1].phase=="started",
+        "restored qualification failed to resume defense between clicks")
+    router:resume({K=1},{allowed=true})
+    events=step(.09,{K=1},{allowed=true})
+    check(#events==1 and events[1].target=="stance" and events[1].phase=="completed",
+        "suspension retained repeating defense while waiting for release")
+end
 print("RouterTests: " .. count .. " assertions passed")

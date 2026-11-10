@@ -1979,6 +1979,78 @@ test("independent deflect pulses preserve trigger thresholds and mixed continuou
         router:reset(true);native:restore()
     end
 end)
+test("repeating deflect keeps defense held between pulses without stance-art qualification", function()
+    local deflectPath,stancePath="/PBZDeflectSystem/Input/IA_Deflect","/PBZDeflectSystem/Input/IA_Stance"
+    for _,pad in ipairs({false,true}) do
+        for _,consume in ipairs({false,true}) do
+            for _,fps in ipairs({30,60,120}) do
+                local first=pad and "Gamepad_FaceButton_Left" or "LeftMouseButton"
+                local second=pad and "Gamepad_FaceButton_Top" or "RightMouseButton"
+                local stanceKey=pad and "Gamepad_LeftShoulder" or "F10"
+                local attackPath="/PBZInput/InputActions/IA_AttackL_Press"
+                local config={unified_native=true,native_actions={deflectPath,stancePath,attackPath},targets={
+                    deflect={kind="mapping",catalog_pipeline=true,actions={deflectPath}},
+                    stance={kind="mapping",catalog_pipeline=true,actions={stancePath}},
+                    attack={kind="mapping",catalog_pipeline=true,actions={attackPath}}},bindings={
+                    {id="repeat",keys={first},trigger="pulse",interval=.15,consume=consume,outputs={"deflect","attack"}},
+                    {id="overlap",keys={second},trigger="pulse",interval=.11,outputs={"deflect"}},
+                    {id="stance",keys={stanceKey},trigger="down",outputs={"stance"}}}}
+                local backend,native,state=fixture(config)
+                local deflect,stance,attack=object(deflectPath..".IA_Deflect"),object(stancePath..".IA_Stance"),
+                    object(attackPath..".IA_AttackL_Press")
+                state.rows={mapping(deflect,"Two",{object("/Trigger.Pressed",{LastValue=0})}),
+                    mapping(stance,"Two",{object("/Trigger.Down",{LastValue=0})}),
+                    mapping(attack,"One",{object("/Trigger.Pressed",{LastValue=0})})}
+                native:prepare()
+                local router=Router.new(backend.dynamic_config,backend)
+                local active,edges,now={},{},0
+                local function step(keys)
+                    now=now+1/fps;state.calls={};router:step(now,keys,backend:context())
+                    for _,call in ipairs(state.calls) do
+                        local action=call.target.object
+                        local held=call.phase~="completed" and call.phase~="canceled"
+                        if held and not active[action] then edges[action]=(edges[action] or 0)+1 end
+                        active[action]=held
+                    end
+                end
+                step({})
+                local previous=false
+                for frame=1,90 do
+                    step({[first]=1})
+                    check(active[stance],"repeat released defense between clicks at "..fps.." FPS")
+                    check(not state.stance_held,"repeat supplied stance-art qualification")
+                    check(not (previous and active[deflect]),"repeat omitted the native Deflect release frame")
+                    previous=active[deflect]
+                end
+                check(edges[deflect]>3 and edges[attack]==edges[deflect],"same-key attack or deflect repeat lost its cadence")
+                for frame=1,15 do
+                    step({[first]=1,[second]=1})
+                    check(active[stance] and not state.stance_held,"overlapping point-defense sources changed defense ownership")
+                end
+                step({[second]=1})
+                check(active[stance] and not state.stance_held,"releasing one repeat released another")
+                step({[second]=1,[stanceKey]=1})
+                check(active[stance] and state.stance_held,"repeat masked an explicit held stance")
+                step({[second]=1})
+                check(active[stance] and not state.stance_held,"stance release ended point defense or retained art qualification")
+                step({})
+                check(not active[stance] and not active[deflect],"physical release retained repeating defense")
+                router:resume({[first]=1},backend:context())
+                step({[first]=1})
+                check(not active[stance] and not active[deflect],"resume replayed defense before a fresh press")
+                step({});step({[first]=1})
+                check(active[stance] and active[deflect],"fresh press did not rearm repeating defense")
+                state.calls={};router:reset(true)
+                local released=false
+                for _,call in ipairs(state.calls) do
+                    if call.target.object==stance and call.phase=="canceled" then released=true end
+                end
+                check(released,"configuration reset did not release repeating defense")
+                native:restore()
+            end
+        end
+    end
+end)
 local schemeFixtures = os.getenv("PBZ_SCHEME_FIXTURES")
 test("independent deflect pulses and held stance retain native defense windows and release both states", function()
     local deflectPath,stancePath="/PBZDeflectSystem/Input/IA_Deflect","/PBZDeflectSystem/Input/IA_Stance"
@@ -2116,6 +2188,31 @@ test("independent deflect pulses and held stance retain native defense windows a
         check(perfect==overlapStart+61,"overlapping deflect sources stopped refreshing the native perfect window")
         step({})
         native:restore()
+        for _,consume in ipairs({false,true}) do
+            for _,index in ipairs({1,#config.bindings}) do
+                config.bindings[index].trigger="pulse"
+                config.bindings[index].interval=.15
+                config.bindings[index].consume=consume
+            end
+            native:prepare()
+            router=Router.new(backend.dynamic_config,backend)
+            for _,retained in ipairs({false,true}) do
+                local before=perfect
+                step({[rb]=1})
+                step({[rb]=1,[overlapKey]=1})
+                check(perfect==before+1 and holding and abilityHolding,
+                    "staggered repeats failed to hold defense through the shared release frame")
+                local window=normalWindow
+                step(retained and {[overlapKey]=1} or {})
+                check(perfect==before+(retained and 2 or 1),"released repeat replayed a pending Deflect or held repeat lost it")
+                check(holding==retained and abilityHolding==retained,
+                    "pending repeat left either native defense state held after its source released")
+                if not retained then check(normalWindow==window,"canceling a pending repeat cleared its native defense window") end
+                step({});step({})
+                check(not holding and not abilityHolding,"staggered repeat release did not clear both native states")
+            end
+            native:restore()
+        end
         check(key(state.rows[1])==nativeKey and key(state.rows[2])==nativeKey,"guard cleanup changed native bindings")
     end
 end)
@@ -2378,6 +2475,9 @@ if schemeFixtures then
                         if name=="pbz_input_watch_trigger" then return function()
                             state.native_watched=true;return 1
                         end end
+                        if name=="pbz_input_reset_triggers" then return function()
+                            state.native_watched=false;return 1
+                        end end
                         if name=="pbz_input_trigger_state" then return function()
                             if state.native_watched then return state.native_trigger or 0,0,0 end
                         end end
@@ -2507,6 +2607,26 @@ if schemeFixtures then
                     step(keys(s));owner.IsValid=function() return false end
                     router:reset(true)
                     check(backend.stance_input==nil,"retired owner prevented stance cleanup")
+                end)
+                local repeating=dofile(schemeFixtures .. "/" .. device .. "-guard-sources.lua")
+                repeating.bindings[1].trigger="pulse"
+                repeating.bindings[1].interval=.15
+                run(repeating,function(step,status,forbid,router,backend,ability,engine,owner,state)
+                    local keys={[repeating.bindings[1].keys[1]]=1,[repeating.bindings[4].keys[1]]=1,
+                        [repeating.bindings[5].keys[1]]=1}
+                    for frame=1,40 do
+                        local _,attacks=step(keys)
+                        check(status()==0 and ability["Stance Key Down"],"repeat lost defense or acquired stance qualification")
+                        check(#attacks>0,"held point defense suppressed ordinary attacks")
+                        for _,value in ipairs(attacks) do check(value=="ordinary","repeating point defense selected a stance art") end
+                        for _,route in ipairs(attackRoutes) do
+                            check(not state.attack_routes[route.tag],"repeating point defense opened AIM stance art "..route.tag)
+                        end
+                    end
+                    local _,windows=status()
+                    check(windows>=3,"continuous defense prevented repeated native deflect edges")
+                    step({})
+                    check(status()==0 and not ability["Stance Key Down"],"repeat release retained defense or qualification")
                 end)
                 local shared=dofile(schemeFixtures .. "/" .. device .. "-guard-sources.lua")
                 shared.bindings[3].keys={shared.bindings[1].keys[1]}

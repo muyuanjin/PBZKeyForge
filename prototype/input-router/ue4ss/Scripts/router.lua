@@ -121,13 +121,14 @@ function Router.new(config, backend)
         local consumeKeys = consumes(binding)
         for _, key in ipairs(consumeKeys) do add(key) end
         assert(#(binding.outputs or {}) > 0 or binding.pending_outputs, "binding needs outputs")
-        local moveIds, sourceKeys, pulseOutputs = {}, {}, false
+        local moveIds, sourceKeys, pulseOutputs, holdOutputs = {}, {}, false, false
         local settingsId = settings_identity(binding)
         for _, key in ipairs(binding.keys or {}) do sourceKeys[#sourceKeys+1] = key end
         if binding.axis then sourceKeys[#sourceKeys+1] = binding.axis end
         table.sort(sourceKeys)
         for _, output in ipairs(binding.outputs) do
             if type(output) == "table" and output.pulse then pulseOutputs = true end
+            if type(output) == "table" and output.hold_repeat then holdOutputs = true end
             local name = type(output) == "string" and output or output.target
             assert(config.targets[name], "unknown target: " .. tostring(name))
             local target = config.targets[name]
@@ -142,7 +143,8 @@ function Router.new(config, backend)
             input_source=binding.source_binding or binding,
             blocking_keys=blockingKeys,
             consume_keys=consumeKeys, input_signature=table.concat(sourceKeys, ",") .. ":", move_ids=moveIds,
-            pulse_outputs=pulseOutputs, repeat_ability=binding.default_trigger == true or kind ~= "press" }
+            pulse_outputs=pulseOutputs, hold_outputs=holdOutputs,
+            repeat_ability=binding.default_trigger == true or kind ~= "press" }
         if #consumeKeys > 0 then
             local rule=self.rules[#self.rules]
             self.consumers[#self.consumers+1]=rule
@@ -372,13 +374,15 @@ function Router:step(now, snapshot, context)
                         and self.previous_pulses[action_identity(self.backend, target)] then releasing = true end
                 end
             end
-            local requested = result.active or st.pending_output_pulse
-            outputPulse = not blocked and allowed and requested and not releasing
             local kind = b.trigger or "down"
+            local requested = result.active or st.pending_output_pulse
+                and (kind ~= "pulse" or st.held and not st.resume_wait)
+            outputPulse = not blocked and allowed and requested and not releasing
             st.pending_output_pulse = not blocked and allowed and requested and releasing
                 and (kind == "press" or kind == "release" or kind == "tap" or kind == "pulse"
                     or kind == "multi_tap" or kind == "sequence") or nil
         end
+        local holdOutput = rule.hold_outputs and st.held and not st.resume_wait
         if blocked or not allowed then
             for _, output in ipairs(b.outputs) do
                 local name = type(output) == "string" and output or output.target
@@ -413,18 +417,22 @@ function Router:step(now, snapshot, context)
             if result.reserve and not unavailable[b.id] then
                 for _, key in ipairs(rule.consume_keys) do reserved[key], owners[key]=true, rule.owner end
             end
-            if result.active or result.move_active or outputPulse then
+            local triggeredOutput = result.active or result.move_active or outputPulse
+            if triggeredOutput or holdOutput then
                 for _, output in ipairs(b.outputs) do
                     local name = type(output) == "string" and output or output.target
                     local target = self.config.targets[name]
-                    if not (self.backend.target_failed and self.backend:target_failed(target,b.id)) then
+                    local heldRepeat = type(output) == "table" and output.hold_repeat
+                    if (triggeredOutput or heldRepeat and holdOutput)
+                        and not (self.backend.target_failed and self.backend:target_failed(target,b.id)) then
                         if (target.native_hold_inputs or target.native_hold_variants) and (result.active or result.move_active)
                             and not (st.resume_outputs and st.resume_outputs[name]) then
                             moveInputs[#moveInputs+1] = {target=target,binding=b.id}
                         end
                         local outputValue = type(output) == "table" and output.value or nil
                         local pulsed = type(output) == "table" and output.pulse
-                        local outputActive = pulsed and outputPulse or not pulsed and result.active
+                        local outputActive = heldRepeat and holdOutput
+                            or not heldRepeat and (pulsed and outputPulse or not pulsed and result.active)
                         local v = type(result.value) == "table" and not outputValue and vector(result.value) or vector(outputValue)
                         local scale = type(result.value) == "number" and result.value
                             or type(result.value) == "table" and outputValue and magnitude(vector(result.value)) or 1
