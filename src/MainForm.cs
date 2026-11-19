@@ -694,13 +694,13 @@ namespace PBZKeyForge
             DirectoryInfo parent = Directory.GetParent(directory);
             return parent == null ? leaf : "…" + Path.DirectorySeparatorChar + parent.Name + Path.DirectorySeparatorChar + leaf;
         }
-        void TryAction(Action action)
+        void TryAction(Action action, bool render = true)
         {
             RememberBindingEdit();
             try { action(); messageKey = null; messageError = false; feedbackPanel.Visible = false; }
             catch (Exception ex) { SetMessage("editor.failed", true, ex.Message); }
             DiscardUnchangedBindingEdit();
-            RenderSession();
+            if (render) RenderSession();
         }
         void SetMessage(string key, bool error, params object[] args)
         {

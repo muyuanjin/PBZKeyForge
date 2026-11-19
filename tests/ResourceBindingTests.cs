@@ -22,6 +22,16 @@ class ResourceBindingTests
         using (var bitmap = new Bitmap(form.Width, form.Height))
         { form.DrawToBitmap(bitmap, new Rectangle(Point.Empty, bitmap.Size)); bitmap.Save(Path.Combine(output, name + ".png")); }
     }
+    static void ScreenShot(Form form, string name)
+    {
+        form.Activate(); Application.DoEvents();
+        using (var bitmap = new Bitmap(form.Width, form.Height))
+        using (var graphics = Graphics.FromImage(bitmap))
+        {
+            graphics.CopyFromScreen(form.Location, Point.Empty, bitmap.Size);
+            bitmap.Save(Path.Combine(output, name + ".png"));
+        }
+    }
     static void MenuBindings()
     {
         foreach (bool enabled in new[] { false, true })
@@ -60,9 +70,10 @@ class ResourceBindingTests
             Check(ResourceCostCatalog.ForOutput(new KeyEnhancementOutput { Kind = "ability", Tag = tag }).Contains("shachi"),
                 "Independent resource costs must expose bypass: " + tag);
         foreach (string id in new[] { "ability:Ability.Action.Hun.Heavy.ShuangYue.DB",
+            "ability:Ability.Action.Hun.Heavy.XieShan.DB", "move:Weapon.Weapon_Hun_XieShan.GA_Hun_XieShan_DB",
             "move:WeaponSpecial.GA_Hun_ShuangYue_DB_SWT", "move:WeaponSwitch.ShuangYue" })
         {
-            Check(workspace.ResourceKinds(id).Contains("weapon_charge"), "Dual-axe entry must expose its independent energy: " + id);
+            Check(workspace.ResourceKinds(id).Contains("weapon_charge"), "Weapon entry must expose its independent resource: " + id);
             using (var dialog = new UnifiedBindingEditDialog(workspace, id, null, "G", null))
             {
                 dialog.Show(); Application.DoEvents();
@@ -70,6 +81,7 @@ class ResourceBindingTests
                 Check(bypass.Visible && bypass.Text.Contains(I18n.Str("binding.resources.weapon_charge")),
                     "Direct, switch-leaf and wrapper bindings must expose weapon-energy bypass");
                 if (id == "ability:Ability.Action.Hun.Heavy.ShuangYue.DB") Shot(dialog, "dual-axe-resource-option");
+                if (id == "ability:Ability.Action.Hun.Heavy.XieShan.DB") Shot(dialog, "xieshan-resource-option");
             }
         }
         using (var dialog = new UnifiedBindingEditDialog(workspace, Move, null, "G", null))
@@ -127,24 +139,25 @@ class ResourceBindingTests
             Check(Field<NumericUpDown>(dialog,"damageMultiplier").Value == 1, "Damage tuning must default to the game's damage");
             Field<NumericUpDown>(dialog,"damageMultiplier").Value = 2.5m;
             Field<NumericUpDown>(dialog,"startupSpeed").Value = 1.75m;
+            Field<NumericUpDown>(dialog,"attackSpeed").Value = 2.25m;
             Field<NumericUpDown>(dialog,"recoverySpeed").Value = 3m;
             Shot(dialog,"finisher-tuning"); Call(dialog,"Save");
             entry = workspace.Replace(entry,dialog.Result);
         }
-        Check(entry.BypassResources && entry.DamageMultiplier == 2.5 && entry.StartupSpeed == 1.75 && entry.RecoverySpeed == 3, "Editing must retain independent resource and tuning settings");
+        Check(entry.BypassResources && entry.DamageMultiplier == 2.5 && entry.StartupSpeed == 1.75 && entry.AttackSpeed == 2.25 && entry.RecoverySpeed == 3, "Editing must retain independent resource and tuning settings");
         var copied = workspace.CopyBinding(entry,finisher);
-        Check(copied.DamageMultiplier == 2.5 && copied.StartupSpeed == 1.75 && copied.RecoverySpeed == 3 && copied.BypassResources, "Copying lost tuning settings");
+        Check(copied.DamageMultiplier == 2.5 && copied.StartupSpeed == 1.75 && copied.AttackSpeed == 2.25 && copied.RecoverySpeed == 3 && copied.BypassResources, "Copying lost tuning settings");
         var restored = KeyEnhancementConfiguration.FromJson(config.ToJson());
         var preset = UserPresetStore.Capture(session,"Resource tuning",restored);
         var imported = UserPresetStore.ParseShare(UserPresetStore.Share(preset)).KeyEnhancement;
-        Check(imported.Rules.All(rule => rule.BypassResources && rule.DamageMultiplier == 2.5 && rule.StartupSpeed == 1.75 && rule.RecoverySpeed == 3), "Sharing lost resource or tuning settings");
+        Check(imported.Rules.All(rule => rule.BypassResources && rule.DamageMultiplier == 2.5 && rule.StartupSpeed == 1.75 && rule.AttackSpeed == 2.25 && rule.RecoverySpeed == 3), "Sharing lost resource or tuning settings");
         string lua = imported.CompileLua();
-        Check(lua.Contains("damage_multiplier") && lua.Contains("startup_speed") && lua.Contains("recovery_speed") && lua.Contains("bypass_resources"), "Compiled configuration omitted tuning settings");
+        Check(lua.Contains("damage_multiplier") && lua.Contains("startup_speed") && lua.Contains("attack_speed") && lua.Contains("recovery_speed") && lua.Contains("bypass_resources"), "Compiled configuration omitted tuning settings");
         File.WriteAllText(Path.Combine(output,"compiled-tuning.lua"),lua);
         string bundle = Path.Combine(output,"tuning.zip");
         new BindingDocument {Session=session,Configuration=restored}.Export(bundle);
         var unzipped = BindingDocument.Open(bundle).Configuration;
-        Check(unzipped.Rules.All(rule => rule.BypassResources && rule.DamageMultiplier == 2.5 && rule.StartupSpeed == 1.75 && rule.RecoverySpeed == 3), "ZIP export lost resource or tuning settings");
+        Check(unzipped.Rules.All(rule => rule.BypassResources && rule.DamageMultiplier == 2.5 && rule.StartupSpeed == 1.75 && rule.AttackSpeed == 2.25 && rule.RecoverySpeed == 3), "ZIP export lost resource or tuning settings");
         var thunder = new KeyEnhancementRule(); thunder.Keys.Add("H"); thunder.Outputs.Add(new KeyEnhancementOutput {Kind="ability",Tag="Ability.Action.Hun.ShachiAbility.ThunderSpear.Common_04"});
         restored.Rules.Add(thunder);
         Check(restored.CompileLua().Contains("/PBZInput/InputActions/IA_ShachiAbility.IA_ShachiAbility"), "Direct thunder activation must carry the actual shadow armament input action");
@@ -154,7 +167,7 @@ class ResourceBindingTests
         foreach (string language in I18n.Languages)
         {
             I18n.Current = language;
-            foreach (string key in new[] {"binding.tuning.damage","binding.tuning.startup","binding.tuning.recovery"})
+            foreach (string key in new[] {"binding.tuning.damage","binding.tuning.startup","binding.tuning.attack","binding.tuning.recovery"})
                 Check(I18n.Str(key) != key,"Missing tuning translation: " + language + ":" + key);
         }
         I18n.Current = "zh-Hans";
@@ -266,13 +279,56 @@ class ResourceBindingTests
         }
         File.WriteAllText(Path.Combine(output,"compiled-tuning-chains.lua"),config.CompileLua());
     }
+    static void NaturalRecovery()
+    {
+        foreach (bool pad in new[] { false, true })
+        {
+            const string id = "move:GA_Hun_YanYueDao_C.CombatArt.NormalEnd";
+            var config = new KeyEnhancementConfiguration { Enabled = true };
+            var workspace = new BindingWorkspace(EditorSession.CreateOffline(), config, config.Clone(), pad, pad ? 0 : -1);
+            using (var dialog = new UnifiedBindingEditDialog(workspace, id, null, pad ? "Gamepad_DPad_Down" : "G", null))
+            {
+                dialog.Show(); Application.DoEvents();
+                var mode = Field<ComboBox>(dialog, "recoveryMode");
+                var delay = Field<NumericUpDown>(dialog, "recoveryDelay");
+                var blend = Field<NumericUpDown>(dialog, "recoveryBlend");
+                Check(mode.Visible && mode.SelectedIndex == 0 && !delay.Visible && !blend.Visible,
+                    "New bindings retain full recovery and hide unused recovery parameters");
+                mode.SelectedIndex = pad ? 2 : 1; delay.Value = .3m; blend.Value = .2m;
+                Check(delay.Visible && blend.Visible, "Natural recovery exposes its independent retained time and blend");
+                Field<Panel>(dialog, "scroll").ScrollControlIntoView(blend); Application.DoEvents();
+                ScreenShot(dialog, pad ? "natural-recovery-pad" : "natural-recovery-keyboard");
+                Call(dialog, "Save"); workspace.Add(id, dialog.Result);
+            }
+            var entry = workspace.Entries(id).Single();
+            Check(entry.StartupSpeed == 1 && entry.AttackSpeed == 1 && entry.RecoverySpeed == 1
+                && entry.RecoveryMode == (pad ? "auto" : "input") && entry.RecoveryDelay == .3 && entry.RecoveryBlend == .2,
+                "Early recovery must not require fast playback");
+            Check(!BindingWorkspace.IsPlainBinding(entry), "Recovery-only bindings require enhancement ownership");
+            var copied = workspace.CopyBinding(entry,id);
+            Check(copied.RecoveryMode == entry.RecoveryMode && copied.RecoveryDelay == .3 && copied.RecoveryBlend == .2,
+                "Copying must retain recovery behavior");
+            var shared = UserPresetStore.ParseShare(UserPresetStore.Share(UserPresetStore.Capture(EditorSession.CreateOffline(), "Recovery", config))).KeyEnhancement;
+            Check(shared.Rules.All(rule => rule.RecoveryMode == entry.RecoveryMode && rule.RecoveryDelay == .3 && rule.RecoveryBlend == .2),
+                "Sharing must retain natural recovery and its timing");
+            File.WriteAllText(Path.Combine(output, pad ? "natural-recovery-pad.lua" : "natural-recovery-keyboard.lua"), shared.CompileLua());
+            using (var dialog = new UnifiedBindingEditDialog(workspace, id, entry, null, null))
+            {
+                dialog.Show(); Application.DoEvents();
+                Check(Field<ComboBox>(dialog,"recoveryMode").SelectedIndex == (pad ? 2 : 1)
+                    && Field<NumericUpDown>(dialog,"recoveryDelay").Value == .3m && Field<NumericUpDown>(dialog,"recoveryBlend").Value == .2m,
+                    "Reopening must restore all natural recovery settings");
+            }
+        }
+    }
     [STAThread] static int Main(string[] args)
     {
         try
         {
             Application.EnableVisualStyles(); I18n.Current = "zh-Hans";
             output = Path.GetFullPath(args.FirstOrDefault() ?? "dist/resource-binding-check"); Directory.CreateDirectory(output);
-            MenuBindings(); TagResources(); UndoResources(false); UndoResources(true); Tuning(); ActiveTuning(); AttachedEffects(); TuningChains();
+            if (args.Contains("--tag-resources-only")) TagResources();
+            else { MenuBindings(); TagResources(); UndoResources(false); UndoResources(true); Tuning(); ActiveTuning(); AttachedEffects(); TuningChains(); NaturalRecovery(); }
             Console.WriteLine("ResourceBindingTests PASS " + checks); return 0;
         }
         catch (Exception ex) { Console.Error.WriteLine(ex); return 1; }

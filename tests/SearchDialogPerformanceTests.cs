@@ -33,7 +33,7 @@ class SearchDialogPerformanceTests
                 dialog.Show();
                 Application.DoEvents();
                 var search = Field<TextBox>(dialog, "search");
-                var functions = Field<ListBox>(dialog, "functions");
+                var functions = Field<BindingFunctionList>(dialog, "functions");
                 Check(functions.Items.Count == catalogCount, "The enabled picker did not initially show the complete catalog.");
 
                 string[] phoenix = { "S", "Sn", "Sna", "Snak", "Snake", "SnakeD", "SnakeDu", "SnakeDua", "SnakeDual", "SnakeDual ", "SnakeDual D", "SnakeDual DB" };
@@ -64,7 +64,7 @@ class SearchDialogPerformanceTests
         }
     }
 
-    static double[] Measure(TextBox search, ListBox functions, string[] values)
+    static double[] Measure(TextBox search, BindingFunctionList functions, string[] values)
     {
         double keyTotal = 0;
         foreach (string value in values)
@@ -82,7 +82,7 @@ class SearchDialogPerformanceTests
         return new[] { keyTotal / values.Length, refresh.Elapsed.TotalMilliseconds };
     }
 
-    static double[] MeasureComponents(BindingWorkspace workspace, ListBox functions, string[] values)
+    static double[] MeasureComponents(BindingWorkspace workspace, BindingFunctionList functions, string[] values)
     {
         double matchTotal = 0, listTotal = 0;
         foreach (string value in values)
@@ -92,12 +92,9 @@ class SearchDialogPerformanceTests
             timer.Stop();
             matchTotal += timer.Elapsed.TotalMilliseconds;
 
-            object[] items = matches.Cast<object>().ToArray();
+            BindingFunction[] items = matches;
             timer.Restart();
-            functions.BeginUpdate();
-            functions.Items.Clear();
-            functions.Items.AddRange(items);
-            functions.EndUpdate();
+            functions.SetItems(items);
             timer.Stop();
             listTotal += timer.Elapsed.TotalMilliseconds;
         }

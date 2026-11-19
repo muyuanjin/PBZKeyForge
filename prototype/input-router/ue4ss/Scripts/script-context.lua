@@ -96,6 +96,31 @@ function Context:input_trigger_state(trigger,playerInput,frame)
     return state,kind,blocked == 1
 end
 
+function Context:input_active(backend,spec,value)
+    if not self.evaluate_input then
+        self.evaluate_input = assert(package.loadlib(self.path,"pbz_input_active"))
+        self.input_functions = {}
+        for _,name in ipairs({"EnhancedInputLibrary:MakeInputActionValueOfType","InputModifier:ModifyRaw",
+            "InputTrigger:UpdateState","EnhancedInputLibrary:Conv_InputActionValueToAxis3D"}) do
+            self.input_functions[#self.input_functions+1] = backend:object("/Script/EnhancedInput."..name):GetAddress()
+        end
+    end
+    local pipeline = spec.recovery_pipeline
+    local arguments = {backend.controller.PlayerInput:GetAddress(),backend:library("EnhancedInput.EnhancedInputLibrary"):GetAddress()}
+    for _,address in ipairs(self.input_functions) do arguments[#arguments+1] = address end
+    arguments[#arguments+1] = pipeline.value_type
+    arguments[#arguments+1] = backend:invoke(backend:library("Engine.GameplayStatics"),
+        "/Script/Engine.GameplayStatics:GetWorldDeltaSeconds",backend.pawn)
+    for _,axis in ipairs({"x","y","z"}) do arguments[#arguments+1] = value[axis] or 0 end
+    for _,list in ipairs({pipeline.modifiers,pipeline.triggers,pipeline.action_modifiers,pipeline.action_triggers}) do
+        arguments[#arguments+1] = #list
+        for _,object in ipairs(list) do arguments[#arguments+1] = object:GetAddress() end
+    end
+    local status,active = self.evaluate_input(table.unpack(arguments))
+    native_ok(status,active)
+    return active == 1
+end
+
 function Context:apply_effect_self(component,effectClass,level,requirementScopes)
     local make = StaticFindObject("/Script/GameplayAbilities.AbilitySystemComponent:MakeEffectContext")
     local apply = StaticFindObject("/Script/GameplayAbilities.AbilitySystemComponent:BP_ApplyGameplayEffectToSelf")

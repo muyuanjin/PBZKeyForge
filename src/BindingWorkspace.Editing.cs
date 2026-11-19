@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Web.Script.Serialization;
@@ -55,6 +55,120 @@ namespace PBZKeyForge
             var copy = new JavaScriptSerializer().Deserialize<BindingEntry>(Serialize(entry));
             copy.KeepNativeTrigger = null;
             return Add(targetFunction, copy);
+        }
+
+        internal bool SupportsCombatTuning(string functionId)
+        {
+            var function = Functions.First(item => item.Id == functionId);
+            if (function.NativeAction != null)
+                return function.Targets.Any(target => ResourceCostCatalog.IsCombatInput(target.Path)) || ResourceKinds(functionId).Length > 0;
+            var output = CreateOutput(function);
+            return output.Kind == "ability" || output.Kind == "move" || ResourceCostCatalog.IsCombatInput(output.Path)
+                || (output.MappingActions ?? new string[0]).Any(ResourceCostCatalog.IsCombatInput)
+                || ResourceKinds(functionId).Length > 0;
+        }
+
+        internal bool SupportsPhaseSpeed(string functionId)
+        {
+            if (!SupportsCombatTuning(functionId)) return false;
+            var function = Functions.First(item => item.Id == functionId);
+            if (function.NativeAction != null) return true;
+            var output = CreateOutput(function);
+            return output.Kind != "move" || CompleteMoveCatalog.SupportsPhaseSpeed(output.Tag);
+        }
+
+        internal bool SupportsAttackSpeed(string functionId)
+        {
+            if (!SupportsPhaseSpeed(functionId)) return false;
+            var function = Functions.First(item => item.Id == functionId);
+            if (function.NativeAction != null) return true;
+            var output = CreateOutput(function);
+            return output.Kind != "move" || CompleteMoveCatalog.SupportsAttackSpeed(output.Tag);
+        }
+
+        static string InputValueType(KeyEnhancementOutput output)
+        {
+            if (output.Kind == "action") return output.ValueType ?? "Boolean";
+            if (output.Kind != "mapping") return null;
+            var types = (output.MappingActions ?? new string[0]).SelectMany(path => KeyEnhancementCatalog.Targets
+                .Where(target => target.Path == path).Select(target => target.ValueType ?? "Boolean")).Distinct().ToArray();
+            return types.Length == 1 ? types[0] : null;
+        }
+
+        string InputValueType(BindingFunction function)
+        {
+            if (function.NativeAction == null) return InputValueType(CreateOutput(function));
+            var types = function.Targets.Select(target => target.ValueType ?? "Boolean").Distinct().ToArray();
+            return types.Length == 1 ? types[0] : null;
+        }
+
+        public BindingEntry Rebind(BindingEntry current, string targetFunction)
+        {
+            var source = GetSnapshot().FirstOrDefault(entry => entry.Id == current.Id && entry.FunctionId == current.FunctionId);
+            if (source == null || source.IsNative && source.Suppressed) throw new InvalidOperationException(I18n.Str("views.incomplete"));
+            var function = Functions.First(item => item.Id == targetFunction);
+            if (source.FunctionId == targetFunction) return source;
+            var specification = new JavaScriptSerializer().Deserialize<BindingEntry>(Serialize(source));
+            specification.KeepNativeTrigger = null;
+            specification.BypassResources &= ResourceKinds(targetFunction).Length > 0;
+            if (!SupportsCombatTuning(targetFunction))
+            {
+                specification.BypassRestrictions = specification.SuperArmor = specification.Invincible = false;
+                specification.RestrictionBypasses = new BindingEntry().RestrictionBypasses;
+                specification.DamageMultiplier = 1;
+            }
+            if (!SupportsPhaseSpeed(targetFunction)) specification.StartupSpeed = specification.AttackSpeed = specification.RecoverySpeed = 1;
+            else if (!SupportsAttackSpeed(targetFunction)) specification.AttackSpeed = 1;
+            if (!SupportsAttackSpeed(targetFunction)) specification.RecoveryMode = "native";
+            string oldType = source.Rule == null ? InputValueType(Functions.First(item => item.Id == source.FunctionId)) : InputValueType(source.Rule.Outputs[source.OutputIndex]);
+            string valueType = InputValueType(function);
+            if (function.DefaultOutputValue != null || valueType == null || valueType != oldType)
+                specification.OutputValue = function.DefaultOutputValue;
+            CheckInput(specification);
+            Changing();
+            var checkpoint = session.CaptureDraft(); var saved = config.Clone();
+            try
+            {
+                BindingEntry result;
+                if (source.IsNative)
+                {
+                    Remove(source);
+                    result = AddCore(targetFunction, specification);
+                }
+                else
+                {
+                    var owner = RuleFor(config, source.RuleId);
+                    bool split = owner.Outputs.Count > 1;
+                    var suppressions = Copy(owner).Suppressions.Where(item => !split || OwnsSuppression(source.FunctionId, item)).ToList();
+                    if (suppressions.Count == 0 && !owner.BlockOriginalWhenDisabled && string.IsNullOrEmpty(specification.Axis)
+                        && UsesSaveBinding(targetFunction, specification, null))
+                    {
+                        RemoveOutput(owner, source.OutputIndex, source.FunctionId);
+                        result = AddCore(targetFunction, specification);
+                    }
+                    else
+                    {
+                        var replacement = NewRule(function, specification);
+                        if (!split) replacement.Id = owner.Id;
+                        else if (owner.Consume || owner.ConsumeKeys.Count > 0)
+                            replacement.InputGroup = owner.InputGroup = string.IsNullOrEmpty(owner.InputGroup) ? owner.Id : owner.InputGroup;
+                        replacement.BlockOriginalWhenDisabled = owner.BlockOriginalWhenDisabled;
+                        replacement.Suppressions = suppressions;
+                        foreach (var suppression in replacement.Suppressions) suppression.FunctionId = targetFunction;
+                        RemoveOutput(owner, source.OutputIndex, source.FunctionId);
+                        AddRule(replacement); LinkInputVariants(replacement);
+                        result = CollectEntries(config, false, targetFunction, true).First(entry => entry.RuleId == replacement.Id);
+                    }
+                }
+                if (!config.Enabled && config.Schemes.Count > 0) config.ConfigurationFor(config.SelectedSchemeId).CompileLua();
+                else config.CompileLua();
+                return result;
+            }
+            catch
+            {
+                session.RestoreDraft(checkpoint); config.ReplaceWith(saved); functions = null; InvalidateSnapshot();
+                throw;
+            }
         }
 
         public void MoveKey(string from, string to, bool swap)

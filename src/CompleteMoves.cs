@@ -29,6 +29,7 @@ namespace PBZKeyForge
             public object[] entryArguments = new object[0];
             public Dictionary<string, object> entryWhen;
             public Dictionary<string, object> completionWhen;
+            public Dictionary<string, object> stateEffect;
             public Dictionary<string, object>[] completionEffects = new Dictionary<string, object>[0];
             public PhaseWindow phaseWindow;
             public PhaseWindow[] phaseWindows = new PhaseWindow[0];
@@ -61,10 +62,13 @@ namespace PBZKeyForge
         { return I18n.Str(Moves[id].nativeEntry ? "moves.nativekind" : "moves.kind"); }
         internal static bool SupportsPhaseSpeed(string id)
         { Move move; return id == null || !Moves.TryGetValue(id, out move) || !move.activeCallbackOnly; }
+        internal static bool SupportsAttackSpeed(string id)
+        { Move move; return SupportsPhaseSpeed(id) && (id == null || !Moves.TryGetValue(id, out move) || move.stateEffect == null); }
         internal static string[] ResourceKinds(string id)
         {
             Move move;
             if (id == null || !Moves.TryGetValue(id, out move)) return new string[0];
+            if (move.stateEffect != null) return new string[0];
             var activation = string.IsNullOrEmpty(move.abilityClass) ? ResourceCostCatalog.ForTag(move.tag) : ResourceCostCatalog.ForClass(move.abilityClass);
             return activation.Concat(move.activeAbilityClasses.SelectMany(ResourceCostCatalog.ForClass)).Distinct().ToArray();
         }
@@ -112,6 +116,7 @@ namespace PBZKeyForge
                 { "kind", "move" }, { "move_id", move.id }, { "tag", move.tag },
                 { "input_action", move.inputAction }, { "required_tags", move.requiredTags }, { "priority", move.priority }
             };
+            if (move.stateEffect != null) target["state_effect"] = move.stateEffect;
             if (!string.IsNullOrEmpty(move.abilityClass)) target["ability_class"] = move.abilityClass;
             if (move.activateByClass) target["activate_by_class"] = true;
             if (!string.IsNullOrEmpty(move.prepareInput)) target["prepare_input"] = move.prepareInput;

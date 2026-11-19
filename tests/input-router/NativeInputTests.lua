@@ -699,6 +699,119 @@ test("animation movement blocks preserve held input for automatic recovery", fun
         "movement and fast movement did not recover when the animation unblocked without a physical re-press")
 end)
 
+test("captured factory inputs request recovery only for combat and movement", function()
+    stress_gc=false
+    local photo="/PBZInput/InputActions/IA_TakePhoto"
+    for _,path in ipairs({"/SGameLocomotionDriver/Input/IA_KeyboardMoveInput",
+        "/SGameLocomotionDriver/Input/IA_JoystickMoveInput","/PBZDeflectSystem/Input/IA_Dodge",
+        "/PBZDeflectSystem/Input/IA_Deflect","/PBZInput/InputActions/IA_AttackL_Press",photo}) do
+        local backend,native,state=fixture({unified_native=true,native_actions={path}})
+        local action=object(path..".Action")
+        state.rows={mapping(action,"F9")};native:prepare()
+        local requests,injections=0,0
+        backend.resource_costs={context={input_active=function(_,_,target,value)
+            check(target.recovery_pipeline~=nil and value.x==1,"movement recovery evaluates the native pipeline")
+            return true
+        end},input=function() end,recover=function(_,input)
+            check(input==true,"recognized factory input must request input recovery")
+            requests=requests+1
+        end}
+        local invoke=backend.invoke
+        function backend:invoke(receiver,method,...)
+            if method:find(":InjectInputVectorForAction",1,true) then injections=injections+1;return true end
+            return invoke(self,receiver,method,...)
+        end
+        backend.dispatch=Backend.dispatch
+        local router=Router.new(backend.dynamic_config,backend)
+        state.physical.F9=1
+        router:step(.1,backend:snapshot(router:keys()),backend:context())
+        local expected=path==photo and 0 or 1
+        check(requests==expected and injections==1,"unexpected recovery request or missing input injection: "..path)
+        state.physical.F9=0
+        router:step(.2,backend:snapshot(router:keys()),backend:context())
+        check(requests==expected,"releasing a captured input must not request recovery")
+    end
+end)
+
+test("scheduler movement requests recovery before animation movement blocking", function()
+    stress_gc=false
+    for _,key in ipairs({"W","Gamepad_LeftY"}) do
+        for _,consumed in ipairs({false,true}) do
+            local path=key=="W" and "/SGameLocomotionDriver/Input/IA_KeyboardMoveInput"
+                or "/SGameLocomotionDriver/Input/IA_JoystickMoveInput"
+            local backend,native,state=fixture({unified_native=true,native_actions={path},targets={other={kind="lua"}},
+                bindings=consumed and {{id="consume",keys={key},trigger="down",consume=true,priority=10,outputs={"other"}}} or {}})
+            state.rows={mapping(object(path..".Action"),key)};native:prepare()
+            local requests=0
+            backend.resource_costs={context={input_active=function(_,_,target,value)
+                check(target.recovery_pipeline~=nil and value.x==.8,"blocked movement evaluates the native pipeline")
+                return true
+            end},recover=function(_,input)
+                check(input==true,"blocked movement must request input recovery")
+                requests=requests+1;backend.state.move_ignored=false
+            end}
+            backend.state.move_ignored=true
+            local router=Router.new(backend.dynamic_config,backend)
+            router:step(.1,backend:snapshot(router:keys()),backend:context())
+            check(requests==0,"idle movement must preserve recovery")
+            state.physical[key]=.8
+            router:step(.2,backend:snapshot(router:keys()),backend:context())
+            check(requests==(consumed and 0 or 1),"only unconsumed scheduler movement can end recovery: "..key)
+            state.calls={}
+            router:step(.3,backend:snapshot(router:keys()),backend:context())
+            local moving=false
+            for _,call in ipairs(state.calls) do
+                if call.target.native_continuous and call.phase~="canceled" then moving=true end
+            end
+            check(moving==not consumed,"held movement must resume after early recovery without a second press")
+        end
+    end
+end)
+
+test("movement recovery respects native action deadzones and Down thresholds", function()
+    stress_gc=false
+    for _,blocked in ipairs({false,true}) do
+        local path="/SGameLocomotionDriver/Input/IA_JoystickMoveInput"
+        local deadzone=object("/Modifier.DeadZone",{LowerThreshold=.25,UpperThreshold=1})
+        local threshold=object("/Trigger.Down",{ActuationThreshold=.5})
+        local action=object(path..".Action",{ValueType=2,Modifiers=array({deadzone}),Triggers=array({threshold})})
+        local backend,native,state=fixture({unified_native=true,native_actions={path}})
+        state.rows={mapping(action,"Gamepad_LeftY")};native:prepare()
+        local requests,evaluations=0,0
+        backend.resource_costs={context={input_active=function(_,_,target,value)
+            local pipeline=target.recovery_pipeline
+            check(pipeline.value_type==2,"recovery preserves the native action value type")
+            check(pipeline.action_modifiers[1]~=deadzone and pipeline.action_modifiers[1].LowerThreshold==.25,
+                "recovery owns an independent copy of the action deadzone")
+            check(pipeline.action_triggers[1]~=threshold and pipeline.action_triggers[1].ActuationThreshold==.5,
+                "recovery owns an independent copy of the action trigger")
+            evaluations=evaluations+1
+            -- Native evaluation results for the raw samples below.
+            return value.x==.8
+        end},input=function() end,recover=function(_,input)
+            check(input==true,"effective movement requests input recovery")
+            requests=requests+1
+        end}
+        backend.state.move_ignored=blocked
+        local invoke=backend.invoke
+        function backend:invoke(receiver,method,...)
+            if method:find(":InjectInputVectorForAction",1,true) then return true end
+            return invoke(self,receiver,method,...)
+        end
+        backend.dispatch=Backend.dispatch
+        local router=Router.new(backend.dynamic_config,backend)
+        for index,value in ipairs({.05,.25,.3,.8}) do
+            state.physical.Gamepad_LeftY=value
+            router:step(index*.1,backend:snapshot(router:keys()),backend:context())
+            check(requests==(value==.8 and 1 or 0),"only effective native movement can request recovery: "..value)
+        end
+        check(evaluations==4,"both blocked and dispatched movement evaluate effective input")
+        state.physical.Gamepad_LeftY=0
+        router:step(.5,backend:snapshot(router:keys()),backend:context())
+        check(requests==1 and evaluations==4,"release never requests recovery")
+    end
+end)
+
 local function unified(paths, targets, bindings)
     return fixture({unified_native=true, native_actions=paths, targets=targets or {}, bindings=bindings or {}})
 end
@@ -1818,8 +1931,10 @@ test("frame lifecycle keeps routing through context changes, live reload and paw
         return {enabled=true,require_foreground=false,unified_native=true,dynamic_capture=true,runtime_hotkeys=false,
             native_actions={interactPath,movePath,crouchPath},
             targets={interact={kind="mapping",mapping="IA_Interact",device="keyboard",actions={interactPath}},
+                skill={kind="ability",tag="Ability.Test"},
                 crouch={kind="mapping",mapping="IA_Crouch",device="keyboard",actions={crouchPath},native_override=true}},
             bindings={{id="interact",keys={key},trigger="down",outputs={"interact"}},
+                {id="skill",keys={"G"},trigger="down",outputs={"skill"}},
                 {id="crouch",keys={"J"},trigger="down",outputs={"crouch"}}},
             native_bindings={{["function"]="IA_Crouch",device="keyboard",keys={"J"},actions={crouchPath}}}}
     end
@@ -1888,8 +2003,27 @@ test("frame lifecycle keeps routing through context changes, live reload and paw
     check(fires(move), "pawn replacement failed to rebuild native input")
     state.physical.M=1
     check(fires(interact), "replacement pawn did not receive a fresh scene interaction")
-    state:rebuild({});frame();scene(true)
-    check(fires(move), "an empty mapping context permanently suspended routing")
+    local menu=object("/Game/UI.Confirm")
+    for _,rows in ipairs({{}, {mapping(menu,"E")}}) do
+        state:rebuild(rows);frame()
+        check(not backend:context().gameplay, "removed gameplay contexts left enhancement active during a scene interaction")
+        state.physical.G=1
+        state.calls={};frame()
+        check(#state.calls==0, "a custom skill reached the game while scene interaction owned input")
+        if #rows>0 then check(key(rows[1])=="E", "scene interaction lost its native confirmation key") end
+        scene(true)
+        check(fires(move), "returning gameplay contexts did not resume held movement")
+        for _,call in ipairs(state.calls) do
+            check(call.target.kind~="ability" and call.target.object~=interact,
+                "returning from scene interaction replayed a held skill or pickup key")
+        end
+        state.physical.G=0;frame();state.physical.G=1
+        state.calls={};frame()
+        local activated=false
+        for _,call in ipairs(state.calls) do if call.target.kind=="ability" then activated=true end end
+        check(activated, "a fresh skill press did not rearm after scene interaction")
+        state.physical.G=0;frame()
+    end
     handle.stop()
     check(key(state.rows[1])=="W" and key(state.rows[2])=="C" and key(state.rows[3])=="E",
         "lifecycle shutdown failed to restore the current native rows")

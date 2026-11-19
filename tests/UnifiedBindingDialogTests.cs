@@ -64,7 +64,7 @@ class UnifiedBindingDialogTests
         using (var dialog = new UnifiedActionChoiceDialog(workspace, "K", delegate { config.Enabled = true; return true; }))
         {
             dialog.Show(); Application.DoEvents();
-            var functions = Field<ListBox>(dialog, "functions");
+            var functions = Field<BindingFunctionList>(dialog, "functions");
             Check(functions.Items.Count == workspace.FunctionChoices.Count(function => function.GroupPath[0] == "native"), "Inactive action picker omits common controls");
             Field<ComboBox>(dialog, "groups").SelectedIndex = 0; Application.DoEvents();
             Check(functions.Items.Count == workspace.FunctionChoices.Length, "All-functions category hides additional functions");
@@ -101,7 +101,7 @@ class UnifiedBindingDialogTests
         using (var dialog = new UnifiedActionChoiceDialog(workspace, "I", null))
         {
             dialog.Show(); Application.DoEvents();
-            var functions = Field<ListBox>(dialog, "functions");
+            var functions = Field<BindingFunctionList>(dialog, "functions");
             Check(functions.Items.Count == workspace.FunctionChoices.Length && Field<ComboBox>(dialog, "groups").SelectedIndex == 0, "Enabled action picker must open the complete catalog");
             var categories = Field<ComboBox>(dialog, "groups");
             categories.SelectedIndex = Enumerable.Range(0, categories.Items.Count).Single(index => Field<string>(categories.Items[index], "Path") == "locomotion/movement"); Application.DoEvents();
@@ -271,7 +271,7 @@ class UnifiedBindingDialogTests
         using (var dialog = new UnifiedActionChoiceDialog(workspace, "G", null))
         {
             dialog.Show(); Application.DoEvents();
-            var list = Field<ListBox>(dialog, "functions");
+            var list = Field<BindingFunctionList>(dialog, "functions");
             Search(dialog, "焰波");
             var flame = list.Items.Cast<BindingFunction>().Where(item => item.Id == move).ToArray();
             Check(flame.Length == 1 && flame[0].Label == "炽刃 · 焰波", "Flame Wave is not its own picker entry.");
@@ -318,7 +318,7 @@ class UnifiedBindingDialogTests
         {
             dialog.Show(); Application.DoEvents();
             Search(dialog, "别离残钩");
-            var list = Field<ListBox>(dialog, "functions");
+            var list = Field<BindingFunctionList>(dialog, "functions");
             list.ClearSelected();
             int[] indexes = Enumerable.Range(0, list.Items.Count)
                 .Where(index => ((BindingFunction)list.Items[index]).Id == dualHook).ToArray();
@@ -407,7 +407,7 @@ class UnifiedBindingDialogTests
         {
             dialog.Show(); Application.DoEvents(); dialog.Scale(new SizeF(1.5f, 1.5f)); dialog.ClientSize = dialog.MinimumSize;
             Search(dialog, "瞬身");
-            Check(Field<ListBox>(dialog, "functions").Items.Count > 0, "Natural-language stance dash search");
+            Check(Field<BindingFunctionList>(dialog, "functions").Items.Count > 0, "Natural-language stance dash search");
             ButtonsVisible(dialog); Capture(dialog, "choice-150.png");
         }
         using (var dialog = new UnifiedBindingEditDialog(workspace, "IA_Jump", null, "J", null))

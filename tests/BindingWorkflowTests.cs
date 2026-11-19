@@ -276,7 +276,7 @@ class BindingWorkflowTests
     }
     static void RawConflict(MainForm form)
     {
-        Call(form, "TryAction", new Action(delegate { form.Session.SetKeyboard("IA_Jump", 0, "Q"); }));
+        Call(form, "TryAction", new Action(delegate { form.Session.SetKeyboard("IA_Jump", 0, "Q"); }), true);
         var install = Field<KeyEnhancementInstallation>(form, "keyEnhancementInstallation");
         string request = File.ReadAllText(Path.Combine(install.InstallDirectory, "live-request.id"));
         Apply(form, false);

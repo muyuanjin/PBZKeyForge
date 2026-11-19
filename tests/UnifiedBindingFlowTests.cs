@@ -92,7 +92,7 @@ public static class UnifiedBindingFlowTests
     {
         Field<TextBox>(dialog, "search").Text = id;
         Call(dialog, "FlushSearch"); Application.DoEvents();
-        var list = Field<ListBox>(dialog, "functions");
+        var list = Field<BindingFunctionList>(dialog, "functions");
         var matches = list.Items.Cast<BindingFunction>().Where(item => item.Id == id).ToArray();
         Check(matches.Length == 1, "The function search did not resolve one row for " + id + ": "
             + string.Join("; ", list.Items.Cast<BindingFunction>().Select(item => item.Id + "/" + item.Label)));

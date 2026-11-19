@@ -8673,6 +8673,49 @@
         "attack_start": 1.9391967058181763,
         "attack_end": 1.9725300073623657
       }
+    },
+    {
+      "id": "move:Weapon.YanYueDao.AzureDragon",
+      "code": "YanYueDao · Azure Dragon",
+      "labelParts": [
+        "moves.azuredragon"
+      ],
+      "weaponLabels": {
+        "zh-Hans": "偃月刀",
+        "en": "CRESCENT BLADE",
+        "ja": "偃月刀",
+        "ko": "언월도",
+        "ru": "Серповидный Клинок",
+        "zh-Hant": "偃月刀",
+        "fr": "GUANDAO",
+        "de": "MONDSICHELGLEFE",
+        "es-ES": "GUANDAO",
+        "pt-BR": "LÂMINA CRESCENTE",
+        "it": "LAMA MEZZALUNA",
+        "th": "ง้าวจันทร์เสี้ยว",
+        "vi": "YỂN NGUYỆT ĐAO",
+        "pt-PT": "LÂMINA CRESCENTE",
+        "es-419": "GUANDAO"
+      },
+      "category": "weapons/Weapon_020/IA_UltimateSkill",
+      "usageKey": "moves.azuredragon.usage",
+      "searchAliases": [
+        "YanYueDao",
+        "青龙附体",
+        "青龍附體",
+        "Azure Dragon"
+      ],
+      "requiredTags": [
+        "Weapon.Type.YanYueDao",
+        "CharacterState.Space.Ground"
+      ],
+      "stateEffect": {
+        "effectClass": "/PBZCombatAsset/ActorData/Players/Hun/Weapon/YanYueDao/Filed/GE_YanYueDao_SpeicalSkill_CanReinforced.GE_YanYueDao_SpeicalSkill_CanReinforced_C",
+        "qualificationTag": "CharacterState.AbilityState.YanYueDao.Reinforced.On",
+        "montage": "/PBZCombatAsset/ActorData/Players/Hun/Montage/YanYueDao/Hun_YanYueDao_Skill_03_Start_Montage.Hun_YanYueDao_Skill_03_Start_Montage",
+        "applyTime": 0.539568305015564,
+        "blendOut": 0.15
+      }
     }
   ]
 }

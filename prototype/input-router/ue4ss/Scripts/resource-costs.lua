@@ -1,6 +1,9 @@
 local Context = require("script-context")
 local Restrictions = require("move-restrictions")
 local Selection = require("ability-selection")
+local TimelinePhases = require("timeline-phases")
+local Recovery = require("recovery")
+local XieShanBurst = require("xieshan-burst")
 local Costs = {}
 Costs.__index = Costs
 
@@ -16,11 +19,9 @@ local protection_tags = {
     super_armor="CharacterState.Hitreact.Endure.Stand.Ultimate",
     invincible="CharacterState.Stand.Invulnerable.Debug"
 }
--- Zhan Ma DB enters Act after 0.2s while still charging. Stop startup tuning
--- at its first bullet action so both attacks retain their native timing.
+-- These Main timelines contain only charge preparation. Their releases use
+-- separate attack timelines and independently selected attack envelopes.
 local startup_windows = {
-    ["/PBZCombatAsset/ActorData/Players/Hun/Abilities/ZhanMaBlade/GA_Hun_ZhanMa_DB.GA_Hun_ZhanMa_DB_C"]=
-        {timeline="Main",entry_time=0,attack_start=1.3485949039459229},
     ["/PBZCombatAsset/ActorData/Players/Hun/Abilities/BronzeSword/GA_Hun_BronzeSword_B_Hold.GA_Hun_BronzeSword_B_Hold_C"]=
         {timeline="Main",entry_time=0},
     ["/PBZCombatAsset/ActorData/Players/Hun/Abilities/BaiShanFengLeiJian/Hold/GA_Hun_FengLeiJian_B_Hold.GA_Hun_FengLeiJian_B_Hold_C"]=
@@ -48,7 +49,8 @@ end
 local target_matcher = Selection.matcher
 
 local function untuned(source)
-    return source and not source.bypass and source.damage == 1 and source.startup == 1 and source.recovery == 1
+    return source and not source.bypass and source.damage == 1 and source.startup == 1 and (source.attack or 1) == 1 and source.recovery == 1
+        and (not source.recovery_mode or source.recovery_mode == "native")
         and not source.super_armor and not source.invincible and #(source.restriction_bypasses or {}) == 0
 end
 
@@ -399,7 +401,7 @@ function Costs:enable(bypass,settings)
             self:install_resource_hooks()
             self.resources_enabled = true
         end
-        if ((settings.startup_speed or 1) ~= 1 or (settings.recovery_speed or 1) ~= 1) and not self.speed_enabled then
+        if ((settings.startup_speed or 1) ~= 1 or (settings.attack_speed or 1) ~= 1 or (settings.recovery_speed or 1) ~= 1) and not self.speed_enabled then
             self:install_speed_hooks()
             self.speed_enabled = true
         end
@@ -503,8 +505,10 @@ function Costs:arm_transfer(instance,transfer)
         self:restore(address)
     end
     local state = self:arm(instance,source.bypass,{damage_multiplier=source.damage,
-        startup_speed=source.startup,recovery_speed=source.recovery,
+        startup_speed=source.startup,attack_speed=source.attack,recovery_speed=source.recovery,
+        recovery_mode=source.recovery_mode,recovery_delay=source.recovery_delay,recovery_blend=source.recovery_blend,
         super_armor=source.super_armor,invincible=source.invincible,
+        xieshan_binding=source.xieshan_binding,
         restriction_bypasses=source.restriction_bypasses,restriction_target=source.restriction_target})
     state.phase_window = transfer.phase_window
     state.phase_windows = transfer.phase_windows
@@ -591,12 +595,13 @@ end
 
 function Costs.tuned(settings)
     return settings and ((settings.damage_multiplier or 1) ~= 1 or (settings.startup_speed or 1) ~= 1
-        or (settings.recovery_speed or 1) ~= 1 or settings.super_armor == true or settings.invincible == true
+        or (settings.attack_speed or 1) ~= 1 or (settings.recovery_speed or 1) ~= 1
+        or settings.recovery_mode and settings.recovery_mode ~= "native" or settings.super_armor == true or settings.invincible == true
         or #(settings.restriction_bypasses or {}) > 0)
 end
 
 function Costs.with(backend,target,bypass,callback,settings)
-    if (bypass or Costs.tuned(settings)) and not backend.resource_costs then backend.resource_costs = Costs.new(backend) end
+    if (bypass or Costs.tuned(settings) or XieShanBurst.matches(target)) and not backend.resource_costs then backend.resource_costs = Costs.new(backend) end
     if backend.resource_costs then return backend.resource_costs:activate(target,bypass,callback,settings) end
     return callback()
 end
@@ -632,6 +637,16 @@ function Costs:restore(address)
     local state = self.instances[address]
     if state and state.native_resources then self.context:ability_resources(self.backend,address,false) end
     if state and state.charge_tick then self.context:charge_rate(address,1) end
+    self:unprotect(state)
+    if state and valid(state.task) and state.applied_rate then
+        self:set_rate(state.task,state.base_rate)
+        state.applied_rate = nil
+    end
+    self.context:ability_damage(address,1)
+    self.instances[address] = nil
+end
+
+function Costs:unprotect(state)
     if state and state.protection then
         for name,tag in pairs(state.protection) do
             if valid(state.protection_owner) then
@@ -641,12 +656,6 @@ function Costs:restore(address)
             state.protection[name] = nil
         end
     end
-    if state and valid(state.task) and state.applied_rate then
-        self:set_rate(state.task,state.base_rate)
-        state.applied_rate = nil
-    end
-    self.context:ability_damage(address,1)
-    self.instances[address] = nil
 end
 
 function Costs:protect(state)
@@ -680,8 +689,10 @@ function Costs:arm(instance,bypass,settings)
     local state = self.instances[address]
     if state then state.frame = self.frame; return state end
     state = {instance=instance, frame=self.frame, bypass=bypass, damage=settings and settings.damage_multiplier or 1,
-        startup=settings and settings.startup_speed or 1,recovery=settings and settings.recovery_speed or 1,
+        startup=settings and settings.startup_speed or 1,attack=settings and settings.attack_speed or 1,recovery=settings and settings.recovery_speed or 1,
+        recovery_mode=settings and settings.recovery_mode,recovery_delay=settings and settings.recovery_delay,recovery_blend=settings and settings.recovery_blend,
         super_armor=settings and settings.super_armor,invincible=settings and settings.invincible,
+        xieshan_binding=settings and settings.xieshan_binding,
         restriction_bypasses=settings and settings.restriction_bypasses,restriction_target=settings and settings.restriction_target}
     self.instances[address] = state
     if bypass and class_path(instance):find("/BaiShanFengLeiJian/",1,true) then
@@ -711,10 +722,11 @@ function Costs:arm(instance,bypass,settings)
         self:enable(false,{resource_tags=state.resource_tags})
         self.context:ability_resources(self.backend,instance,true)
     end
-    if state.startup ~= 1 then
+    if state.startup ~= 1 or state.attack ~= 1 or state.recovery ~= 1 or state.recovery_mode and state.recovery_mode ~= "native" then
         local path = class_path(instance)
         state.startup_window = startup_windows[path]
-        if charge_ticks[path] then state.charge_tick = self.backend:object(charge_ticks[path]) end
+        state.native_windows = TimelinePhases[path]
+        if state.startup ~= 1 and charge_ticks[path] then state.charge_tick = self.backend:object(charge_ticks[path]) end
     end
     self.context:ability_damage(instance,state.damage)
     if state.charge_tick then self.context:charge_rate(instance,state.startup,state.charge_tick) end
@@ -737,10 +749,15 @@ end
 
 function Costs:activate(target, bypass, callback,settings)
     self:enable(bypass,settings)
+    local burst = XieShanBurst.matches(target)
+    if burst and not self.xieshan_burst then self.xieshan_burst=XieShanBurst.new(self) end
+    local binding = burst and (settings and (settings.id or settings) or target) or nil
     settings = settings or {}
     self:begin_transfer({bypass=bypass,damage=settings.damage_multiplier or 1,
-        startup=settings.startup_speed or 1,recovery=settings.recovery_speed or 1,
+        startup=settings.startup_speed or 1,attack=settings.attack_speed or 1,recovery=settings.recovery_speed or 1,
+        recovery_mode=settings.recovery_mode,recovery_delay=settings.recovery_delay,recovery_blend=settings.recovery_blend,
         super_armor=settings.super_armor,invincible=settings.invincible,
+        xieshan_binding=binding,
         restriction_bypasses=settings.restriction_bypasses,restriction_target=target},target)
     local transfer = self.transfers[#self.transfers]
     transfer.phase_window = target.phase_window
@@ -764,10 +781,15 @@ function Costs:input(target,bypass,settings,rank)
     self:enable(bypass,settings)
     settings = settings or {}
     self.inputs[action:GetAddress()] = {bypass=bypass,damage=settings.damage_multiplier or 1,
-        startup=settings.startup_speed or 1,recovery=settings.recovery_speed or 1,rank=rank or math.huge,
+        startup=settings.startup_speed or 1,attack=settings.attack_speed or 1,recovery=settings.recovery_speed or 1,
+        recovery_mode=settings.recovery_mode,recovery_delay=settings.recovery_delay,recovery_blend=settings.recovery_blend,rank=rank or math.huge,
         super_armor=settings.super_armor,invincible=settings.invincible,
         restriction_bypasses=settings.restriction_bypasses,restriction_target=target}
     if self.backend.native_input then self.backend.native_input:prepare_tuning(self) end
+end
+
+function Costs:recover(input)
+    Recovery.request(self,input)
 end
 
 function Costs:update()
@@ -783,14 +805,24 @@ function Costs:update()
         error(failure..(cleaned and "" or "\n"..tostring(cleanup)),0)
     end
     self.frame = self.frame+1
+    if self.xieshan_burst then self.xieshan_burst:update() end
     self.inputs = {}
     self.context:update_damage()
+    local recoveryInput,recoveryAuto = false,false
+    for _,state in pairs(self.instances) do
+        if state.recovery_mode == "auto" then recoveryAuto=true
+        elseif state.recovery_mode == "input" and Recovery.ready(self,state) then recoveryInput=true end
+    end
+    if (recoveryAuto or recoveryInput) and (not self.backend.state or self.backend.state.gameplay) then
+        local native = self.backend.native_input
+        self:recover(recoveryInput and native and native:recovery_requested(self) or false)
+    end
     for address, state in pairs(self.instances) do
         if not valid(state.instance) or not state.instance:GetPropertyValue("bIsActive")
             and (state.activated or state.frame < self.frame-1) then self:restore(address)
         elseif state.instance:GetPropertyValue("bIsActive") then
             state.activated = true
-            if state.startup ~= 1 or state.recovery ~= 1 then self:update_speed(state) end
+            if state.startup ~= 1 or state.attack ~= 1 or state.recovery ~= 1 then self:update_speed(state) end
         end
     end
 end
@@ -817,24 +849,40 @@ function Costs:update_speed(state)
     local phase = state.instance:GetPropertyValue("Action Phase")
     local name = phase and phase.TagName:ToString()
     local multiplier = name == "CharacterState.Action.Phase.Start" and state.startup
-        or name == "CharacterState.Action.Phase.Cancel" and state.recovery or 1
-    for _, window in ipairs(state.phase_windows or {state.phase_window or state.startup_window}) do
-        if window and valid(timeline) then
-            local expected = self.backend:invoke(state.instance,"/Script/LegoAbility.LegoAbility:GetTimelineByName",FName(window.timeline))
-            if valid(expected) and timeline:GetAddress() == expected:GetAddress() then
-                local time = task:GetPropertyValue("CurrentTime")
-                if time >= window.entry_time then
-                    if not window.attack_start or time < window.attack_start then multiplier = state.startup
-                    elseif window.attack_end then multiplier = time >= window.attack_end and state.recovery or 1 end
-                end
-                break
-            end
+        or name == "CharacterState.Action.Phase.Cancel" and state.recovery
+        or (name == "CharacterState.Action.Phase.Act" or name == "CharacterState.Action.Phase.Combo") and (state.attack or 1) or 1
+    local window = self:timeline_window(state,task,timeline,false)
+    if window then
+        local time = task:GetPropertyValue("CurrentTime")
+        if time >= window.entry_time then
+            if not window.attack_start or time < window.attack_start then multiplier = state.startup
+            elseif window.attack_end then multiplier = time >= window.attack_end and state.recovery or (state.attack or 1) end
         end
     end
     local rate = state.base_rate*multiplier
     if state.applied_rate ~= rate then
         self:set_rate(task,rate)
         state.applied_rate = rate
+    end
+end
+
+function Costs:timeline_window(state,task,timeline,nativeOnly)
+    if not valid(timeline) then return end
+    local key = nativeOnly and "recovery_window_cache" or "speed_window_cache"
+    local cache = state[key]
+    if cache and cache.task == task:GetAddress() and cache.timeline == timeline:GetAddress()
+        and cache.phase == state.phase_window and cache.phases == state.phase_windows then return cache.window end
+    cache = {task=task:GetAddress(),timeline=timeline:GetAddress(),phase=state.phase_window,phases=state.phase_windows}
+    state[key] = cache
+    local windows = {}
+    if not nativeOnly then
+        for _,window in ipairs(state.phase_windows or {state.phase_window}) do windows[#windows+1] = window end
+        if state.startup_window then windows[#windows+1] = state.startup_window end
+    end
+    for _,window in ipairs(state.native_windows or {}) do windows[#windows+1] = window end
+    for _,window in ipairs(windows) do
+        local expected = self.backend:invoke(state.instance,"/Script/LegoAbility.LegoAbility:GetTimelineByName",FName(window.timeline))
+        if valid(expected) and expected:GetAddress() == timeline:GetAddress() then cache.window=window; return window end
     end
 end
 
@@ -851,6 +899,7 @@ end
 
 function Costs:discard()
     self.closed = true
+    self.xieshan_burst = nil
     self.inputs, self.transfers, self.instances = {}, {}, {}
     if self.context and self.context.discard then pcall(self.context.discard,self.context) end
     self.context = nil
@@ -867,6 +916,7 @@ function Costs:reset()
         return
     end
     self.closed = true
+    self.xieshan_burst = nil
     local failures = {}
     local function attempt(callback)
         local ok,failure = pcall(callback)

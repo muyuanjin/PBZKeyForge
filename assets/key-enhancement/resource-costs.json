@@ -1970,7 +1970,8 @@
       "ultimate"
     ],
     "/PBZCombatAsset/ActorData/Players/Hun/Abilities/XieShan/GA_Hun_XieShan_DB.GA_Hun_XieShan_DB_C": [
-      "shachi"
+      "shachi",
+      "weapon_charge"
     ],
     "/PBZCombatAsset/ActorData/Players/Hun/Abilities/YanYueDao/GA_Hun_YanYueDao_B.GA_Hun_YanYueDao_B_C": [
       "shachi"
@@ -2886,7 +2887,8 @@
       "shachi"
     ],
     "Ability.Action.Hun.Heavy.XieShan.DB": [
-      "shachi"
+      "shachi",
+      "weapon_charge"
     ],
     "Ability.Action.Hun.Heavy.YanYueDao.Reinforced.01": [
       "shachi"

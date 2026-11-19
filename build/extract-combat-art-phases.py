@@ -18,6 +18,11 @@ e = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(e)
 
 
+def is_attack_action(class_name):
+    return any(token in class_name for token in ("Bullet", "Damage", "HitBox")) and not any(
+        token in class_name for token in ("ShachiBulletCost", "ShachiBulletInstant", "FrontDamageReduction"))
+
+
 class ScriptObjects:
     def __init__(self, paks):
         toc = (paks / "global.utoc").read_bytes()
@@ -201,7 +206,7 @@ def extract(archive, equipment_paths):
                         continue
                     action = info["exports"][event["actionPointer"] - 1]
                     event["class"] = action["class"]
-                    event["directAttackAction"] = any(part in action["class"] for part in ("Bullet", "Damage", "HitBox"))
+                    event["directAttackAction"] = is_attack_action(action["class"])
                     event["resourceReferences"] = object_references(package, package.exports[action["index"]][1])
                 timelines[value["name"]] = value
         records.append({"package": path, "equipment": owners[path], "tagCandidates": tag_owner[1],

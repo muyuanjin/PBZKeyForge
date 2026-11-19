@@ -1,6 +1,7 @@
 local PhysicalInput = require("physical-input")
 local CompleteMoves = require("complete-moves")
 local ResourceCosts = require("resource-costs")
+local Recovery = require("recovery")
 local ObjectPool = require("object-pool")
 local LedgeProtection = require("ledge-protection")
 local WeaponSwitch = require("weapon-switch")
@@ -268,6 +269,10 @@ function Backend:refresh()
         self.released_preserving = nil
         if self.config.dynamic_capture then self:prepare_dynamic_capture() end
         self:take_capture()
+        -- CommonUI can remain in Game mode while a scene interaction removes gameplay contexts.
+        if self.config.unified_native and self.native_input and self.native_input.gameplay_context == false then
+            self.state.gameplay = false
+        end
     else
         local preserve = self.state.ready and self.config.enabled ~= false
         if self.released_preserving ~= preserve then self:release_capture(preserve) end
@@ -768,6 +773,15 @@ function Backend:reset_move_inputs()
     MoveInputs.reset(self)
 end
 
+function Backend:recover_input(spec,value)
+    if self.resource_costs and (spec.kind == "move" or spec.kind == "ability"
+        or spec.kind == "action" and Recovery.input_action(self.config,spec.path)) then
+        if spec.native_continuous and (not spec.recovery_pipeline
+            or not self.resource_costs.context:input_active(self,spec,value)) then return end
+        self.resource_costs:recover(true)
+    end
+end
+
 function Backend:dispatch(spec, phase, value, bindingId, bypass, settings, nativePrepared)
     if not self.session and spec.kind == "action" and phase == "canceled"
         and (not valid(self.controller) or not valid(self.subsystem)) then return true end
@@ -802,6 +816,7 @@ function Backend:dispatch(spec, phase, value, bindingId, bypass, settings, nativ
     self.dispatch_generation, self.dispatch_session = dispatch_generation, dispatch_session
     local ok, result, reason = xpcall(function()
         if not releasing then
+            self:recover_input(spec,value)
             local prepared, rejection = MoveEquipment.prepare(self,spec,settings)
             if not prepared then return false, rejection end
             preparation, rejection = MovePreparation.begin(self,spec,settings,bindingId)

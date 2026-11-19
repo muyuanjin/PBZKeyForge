@@ -26,6 +26,9 @@ def main():
             "GetTriggerType": [("ReturnValue", 0x1e)],
             "GetFrameCount": [("ReturnValue", 0x4)],
             "GetInputVectorKeyState": [("Key", 0x19), ("ReturnValue", 0x19)],
+            "ModifyRaw": [("PlayerInput", 0x12), ("CurrentValue", 0x19), ("DeltaTime", 0xa), ("ReturnValue", 0x19)],
+            "MakeInputActionValueOfType": [("X", 0xb), ("Y", 0xb), ("Z", 0xb), ("ValueType", 0x1e), ("ReturnValue", 0x19)],
+            "Conv_InputActionValueToAxis3D": [("ActionValue", 0x19), ("ReturnValue", 0x19)],
         }
         for name, fields in expected.items():
             assert native.signatures(name, True) == [fields], name
@@ -103,7 +106,7 @@ def main():
         assert "/Script/ProjectPBZ.PBZInputTriggerDefaultTouchpadSwipe" in classes
     finally:
         archive.close()
-    print("InputTriggerNativeResourceTests PASS: 4 signatures; UpdateState exec", hex(update),
+    print("InputTriggerNativeResourceTests PASS:", len(expected), "signatures; UpdateState exec", hex(update),
           "; GetTriggerType exec", hex(trigger_type), "; native evaluator", hex(positions[0]),
           ";", len(contexts), "contexts;", trigger_count, "native trigger objects;", len(classes), "native classes")
 

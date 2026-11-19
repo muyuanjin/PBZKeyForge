@@ -4,6 +4,22 @@
     {
         static void LiveEditingStrings()
         {
+            string[] rebindKeys = { "binding.rebind", "binding.rebindhelp" };
+            LiveEditingLanguage("zh-Hans", rebindKeys, "换绑|选择新动作，保留按键、触发方式和兼容参数。");
+            LiveEditingLanguage("zh-Hant", rebindKeys, "換綁|選擇新動作，保留按鍵、觸發方式與相容參數。");
+            LiveEditingLanguage("en", rebindKeys, "Rebind|Choose a new action. Keep the keys, trigger and compatible settings.");
+            LiveEditingLanguage("ja", rebindKeys, "動作変更|キー、トリガー、互換性のある設定を保持して、新しい動作を選択します。");
+            LiveEditingLanguage("ko", rebindKeys, "동작 변경|키, 발동 방식 및 호환되는 설정을 유지하며 새 동작을 선택합니다.");
+            LiveEditingLanguage("ru", rebindKeys, "Сменить действие|Выберите новое действие, сохранив клавиши, способ срабатывания и совместимые параметры.");
+            LiveEditingLanguage("fr", rebindKeys, "Réaffecter|Choisissez une nouvelle action en conservant les touches, le déclencheur et les réglages compatibles.");
+            LiveEditingLanguage("de", rebindKeys, "Aktion ändern|Neue Aktion wählen und Tasten, Auslöser und kompatible Einstellungen beibehalten.");
+            LiveEditingLanguage("es-ES", rebindKeys, "Reasignar|Elige otra acción conservando las teclas, el activador y los ajustes compatibles.");
+            LiveEditingLanguage("pt-BR", rebindKeys, "Trocar ação|Escolha outra ação mantendo as teclas, o acionamento e os ajustes compatíveis.");
+            LiveEditingLanguage("it", rebindKeys, "Riassegna|Scegli una nuova azione mantenendo tasti, attivazione e impostazioni compatibili.");
+            LiveEditingLanguage("vi", rebindKeys, "Đổi động tác|Chọn động tác mới, giữ phím, cách kích hoạt và các thông số tương thích.");
+            LiveEditingLanguage("th", rebindKeys, "เปลี่ยนท่า|เลือกท่าใหม่ โดยคงปุ่ม วิธีเรียกใช้ และการตั้งค่าที่เข้ากันได้");
+            LiveEditingLanguage("es-419", rebindKeys, "Reasignar|Elige otra acción conservando las teclas, el activador y los ajustes compatibles.");
+            LiveEditingLanguage("pt-PT", rebindKeys, "Trocar ação|Escolha outra ação mantendo as teclas, a ativação e as definições compatíveis.");
             Add("zh-Hans", "live.rawconflict", "“{0}”的原始记录草稿与运行时覆盖不同。草稿已保留。请撤销该原始记录修改后，在动作视图调整当前绑定；原始存档修改可退出游戏后应用。");
             Add("zh-Hant", "live.rawconflict", "「{0}」的原始記錄草稿與執行階段覆寫不同。草稿已保留。請復原該原始記錄修改後，在動作檢視調整目前綁定；原始存檔修改可退出遊戲後套用。");
             Add("en", "live.rawconflict", "Raw-record edits for “{0}” differ from its runtime override. Draft retained. Undo the raw-record edit and change the current binding in Action view, or close the game to apply the save edit.");

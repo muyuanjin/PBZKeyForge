@@ -71,7 +71,8 @@ local function settings_identity(settings)
     local restrictions = {}; for _,kind in ipairs(settings.restriction_bypasses or {}) do restrictions[#restrictions+1] = kind end
     table.sort(restrictions)
     return table.concat({tostring(settings.bypass_resources == true),tostring(settings.damage_multiplier or 1),
-        tostring(settings.startup_speed or 1),tostring(settings.recovery_speed or 1),
+        tostring(settings.startup_speed or 1),tostring(settings.attack_speed or 1),tostring(settings.recovery_speed or 1),
+        tostring(settings.recovery_mode or "native"),tostring(settings.recovery_delay or .15),tostring(settings.recovery_blend or .15),
         tostring(settings.super_armor == true),tostring(settings.invincible == true),table.concat(restrictions,",")},"|")
 end
 
@@ -438,6 +439,8 @@ function Router:step(now, snapshot, context)
                             or type(result.value) == "table" and outputValue and magnitude(vector(result.value)) or 1
                         v.x, v.y, v.z = v.x*scale, v.y*scale, v.z*scale
                         if outputActive and target.kind == "action" and target.native_continuous and context and context.move_ignored then
+                            if magnitude(v) > 0 and not (st.resume_outputs and st.resume_outputs[name])
+                                and self.backend.recover_input then self.backend:recover_input(target,v) end
                             local native = action_identity(self.backend, target)
                             canceled[native] = canceled[native] or {}
                             canceled[native][pipeline_identity(self.backend, target)] = true

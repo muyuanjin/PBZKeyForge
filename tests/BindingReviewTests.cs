@@ -93,13 +93,13 @@ class BindingReviewTests
         {
             form.UiOffline(); Call(form, "ImportKeyEnhancementBundle", bundle); form.Show(); Application.DoEvents();
             Check(form.Session.GetKeyboard("IA_Jump", 0) == "K" && !form.Session.HasChanges, "Import must start clean with custom K");
-            Call(form, "TryAction", new Action(delegate { Call(form, "ResetAllBindings"); })); Application.DoEvents();
+            Call(form, "TryAction", new Action(delegate { Call(form, "ResetAllBindings"); }), true); Application.DoEvents();
             Check(form.Session.Relations("IA_Jump", false, -1).Keys.SequenceEqual(new[] { "SpaceBar" }), "Offline reset missed factory key");
             Check(Field<Button>(form, "btnUndo").Visible && Field<Button>(form, "btnUndo").Enabled, "Offline reset disabled undo");
             Check(((System.Collections.ICollection)Field<object>(form, "bindingHistory")).Count == 1, "Offline reset discarded checkpoint");
             using (var bitmap = new Bitmap(form.Width, form.Height))
             { form.DrawToBitmap(bitmap, new Rectangle(Point.Empty, bitmap.Size)); bitmap.Save(Path.Combine(output, "offline-reset-undo.png")); }
-            Call(form, "TryAction", new Action(delegate { }));
+            Call(form, "TryAction", new Action(delegate { }), true);
             Check(((System.Collections.ICollection)Field<object>(form, "bindingHistory")).Count == 1, "Unchanged action damaged baseline checkpoint");
             Call(form, "UndoBindingEdit"); form.RenderSession(); Application.DoEvents();
             Check(form.Session.ExportCurrentScheme().SequenceEqual(original), "Undo did not restore exact imported bytes");

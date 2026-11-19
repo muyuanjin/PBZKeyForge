@@ -22,18 +22,21 @@ namespace PBZKeyForge
         public string SelectedSchemeId, ActiveSchemeId;
 
         public string DeploymentJson()
+        { return CanonicalJson(DeploymentContent()); }
+
+        KeyEnhancementConfiguration DeploymentContent()
         {
-            if (!Enabled || Schemes.Count == 0) return ToJson();
+            if (!Enabled || Schemes.Count == 0) return this;
             StoreSelectedScheme();
             var active = Schemes.First(item => item.Id == ActiveSchemeId);
-            return CanonicalJson(new KeyEnhancementConfiguration {
+            return new KeyEnhancementConfiguration {
                 Enabled = Enabled, RuntimeHotkeys = RuntimeHotkeys,
                 NativeBindings = active.NativeBindings, Rules = active.Rules.Concat(SchemeSwitchBindings).ToList(),
                 Suppressions = active.Suppressions, NativeAbilitySuppressions = active.NativeAbilitySuppressions,
                 CustomFunctions = CustomFunctions, Hooks = Hooks, CustomLua = CustomLua,
                 Schemes = Schemes, SchemeSwitchBindings = SchemeSwitchBindings,
                 SelectedSchemeId = ActiveSchemeId, ActiveSchemeId = ActiveSchemeId
-            });
+            };
         }
 
         internal string DeploymentJson(bool enabled)

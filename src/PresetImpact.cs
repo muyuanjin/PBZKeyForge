@@ -97,7 +97,11 @@ namespace PBZKeyForge
             if (entry.Invincible) parts.Add(I18n.Str("binding.effects.invincible"));
             if (entry.DamageMultiplier != 1) parts.Add(I18n.Str("binding.tuning.damage") + " ×" + Number(entry.DamageMultiplier));
             if (entry.StartupSpeed != 1) parts.Add(I18n.Str("binding.tuning.startup") + " ×" + Number(entry.StartupSpeed));
+            if (entry.AttackSpeed != 1) parts.Add(I18n.Str("binding.tuning.attack") + " ×" + Number(entry.AttackSpeed));
             if (entry.RecoverySpeed != 1) parts.Add(I18n.Str("binding.tuning.recovery") + " ×" + Number(entry.RecoverySpeed));
+            if (entry.RecoveryMode != "native") parts.Add(I18n.Str("binding.recovery." + entry.RecoveryMode)
+                + " · " + I18n.Str("binding.recovery.delay") + " " + entry.RecoveryDelay.ToString("0.##")
+                + " · " + I18n.Str("binding.recovery.blend") + " " + entry.RecoveryBlend.ToString("0.##"));
             if (entry.OutputValue != null) parts.Add(I18n.Str("unified.advanced.value") + ": " + Serialize(entry.OutputValue));
             var rule = entry.Rule;
             if (rule != null)

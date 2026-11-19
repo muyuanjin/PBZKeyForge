@@ -60,6 +60,107 @@ local function eligible(backend, component, spec, check_ignored, settings)
     return true
 end
 
+local animation = "/Script/Engine.AnimInstance:"
+local function state_cast_rate(position,endpoint,multiplier)
+    local progress = math.max(0,math.min(1,position/endpoint))
+    return multiplier * (0.5 + math.sin(math.pi*progress)^2)
+end
+local function state_tag(backend,component,tag)
+    return backend:invoke(component,"/Script/GameplayAbilities.AbilitySystemComponent:GetGameplayTagCount",
+        {TagName=FName(tag)}) > 0
+end
+
+local function owns_state_montage(backend,cast)
+    if cast.generation ~= backend.generation or not valid(cast.component) or not valid(cast.anim)
+        or state_tag(backend,cast.component,"CharacterState.Action.Phase") then return false end
+    local current = backend:invoke(cast.anim,animation .. "GetCurrentActiveMontage")
+    return valid(current) and current:GetAddress() == cast.montage:GetAddress()
+end
+
+local function stop_state_cast(backend)
+    local cast = backend.complete_move_state_cast
+    if not cast then return end
+    cast.costs:unprotect(cast)
+    if owns_state_montage(backend,cast) then
+        local blend = cast.spec.state_effect.blendOut / (cast.recovering and cast.recovery_speed or 1)
+        backend:invoke(cast.anim,animation .. "Montage_Stop",blend,cast.montage)
+    end
+    backend.complete_move_state_cast = nil
+end
+
+local function begin_state_cast(backend,component,spec,bindingId,settings)
+    local effect = spec.state_effect
+    local allowed,reason = eligible(backend,component,spec,true)
+    if not allowed then return false,reason end
+    if state_tag(backend,component,effect.qualificationTag) then return true end
+    if backend.complete_move_state_cast then return true end
+    if state_tag(backend,component,"CharacterState.Action.Phase") or backend.state.move_ignored then
+        return false,"another action is active"
+    end
+    local mesh = backend.pawn:GetPropertyValue("Mesh")
+    if not valid(mesh) then return false,"player mesh unavailable" end
+    local anim = backend:invoke(mesh,"/Script/Engine.SkeletalMeshComponent:GetAnimInstance")
+    if not valid(anim) then return false,"player animation instance unavailable" end
+    if valid(backend:invoke(anim,animation .. "GetCurrentActiveMontage")) then return false,"another montage is active" end
+    local montage = backend:object(effect.montage)
+    local effectClass = backend:object(effect.effectClass)
+    if not valid(montage) or not valid(effectClass) then return false,"native state cast resources unavailable" end
+    if not backend.resource_costs then backend.resource_costs = ResourceCosts.new(backend) end
+    local weapons = backend:invoke(backend.pawn,"/Script/Engine.Actor:GetComponentByClass",
+        backend:object("/Script/SGameCombatSystem.CharacterWeaponsComponent"))
+    if not valid(weapons) then return false,"player weapon component unavailable" end
+    local slot = {TagName=FName("Weapon.Slot.Main")}
+    if not backend:invoke(weapons,"/Script/SGameCombatSystem.CharacterWeaponsComponent:IsArmed",slot) then
+        backend:invoke(weapons,"/Script/SGameCombatSystem.CharacterWeaponsComponent:SetArmed",slot,true)
+    end
+    local startup = settings and settings.startup_speed or 1
+    local recovery = settings and settings.recovery_speed or 1
+    local duration = backend:invoke(anim,animation .. "Montage_Play",montage,state_cast_rate(0,effect.applyTime,startup),0,0,false)
+    if not duration or duration <= 0 then return false,"native state cast animation refused" end
+    backend.complete_move_state_cast = {spec=spec,component=component,anim=anim,montage=montage,
+        effect_class=effectClass,generation=backend.generation,binding_id=bindingId,
+        startup_speed=startup,recovery_speed=recovery,costs=backend.resource_costs,
+        super_armor=settings and settings.super_armor,invincible=settings and settings.invincible,
+        protection_owner=component}
+    local ok,failure = pcall(backend.resource_costs.protect,backend.resource_costs,backend.complete_move_state_cast)
+    if not ok then
+        local cleaned,cleanup = pcall(stop_state_cast,backend)
+        error(tostring(failure)..(cleaned and "" or "\n"..tostring(cleanup)),0)
+    end
+    return true
+end
+
+local function update_state_cast(backend,cast)
+    if not owns_state_montage(backend,cast) or not eligible(backend,cast.component,cast.spec,true)
+        or backend.state.move_ignored
+        or not backend:invoke(cast.anim,animation .. "Montage_IsPlaying",cast.montage) then
+        stop_state_cast(backend)
+        return
+    end
+    local effect = cast.spec.state_effect
+    local position = backend:invoke(cast.anim,animation .. "Montage_GetPosition",cast.montage)
+    if cast.recovering then
+        if position <= 0 then stop_state_cast(backend)
+        else backend:invoke(cast.anim,animation .. "Montage_SetPlayRate",cast.montage,
+            -state_cast_rate(position,effect.applyTime,cast.recovery_speed)) end
+        return
+    end
+    if position < effect.applyTime then
+        backend:invoke(cast.anim,animation .. "Montage_SetPlayRate",cast.montage,
+            state_cast_rate(position,effect.applyTime,cast.startup_speed))
+        return
+    end
+    if not state_tag(backend,cast.component,effect.qualificationTag) then
+        backend.resource_costs.context:apply_effect_self(cast.component,cast.effect_class,1)
+        if not state_tag(backend,cast.component,effect.qualificationTag) then error("native state effect was not applied",0) end
+    end
+    -- Retrace the gesture from its exact endpoint before blending back to locomotion.
+    backend:invoke(cast.anim,animation .. "Montage_SetPosition",cast.montage,effect.applyTime)
+    backend:invoke(cast.anim,animation .. "Montage_SetPlayRate",cast.montage,
+        -state_cast_rate(effect.applyTime,effect.applyTime,cast.recovery_speed))
+    cast.recovering = true
+end
+
 local function resource_qualified(instance, spec)
     for _, property in ipairs(spec.active_boolean_properties or {}) do
         if not instance:GetPropertyValue(property) then return false,"native preparation not ready: " .. property end
@@ -454,6 +555,14 @@ local function update_pending(backend, pending)
 end
 
 function Moves.update(backend)
+    local cast = backend.complete_move_state_cast
+    if cast then
+        local ok,failure = xpcall(update_state_cast,debug.traceback,backend,cast)
+        if not ok then
+            local cleaned,cleanup = pcall(stop_state_cast,backend)
+            backend:fail_target(cast.spec,tostring(failure)..(cleaned and "" or "\n"..tostring(cleanup)),cast.binding_id)
+        end
+    end
     for identity, active in pairs(backend.complete_move_active or {}) do
         if active.generation and active.generation ~= backend.generation then
             backend.complete_move_active[identity] = nil
@@ -487,6 +596,8 @@ function Moves.update(backend)
 end
 
 function Moves.abort(backend, spec, bindingId)
+    local cast = backend.complete_move_state_cast
+    if cast and cast.spec == spec and (not bindingId or cast.binding_id == bindingId) then stop_state_cast(backend) end
     local canceled = {}
     local function abort(entries)
         for identity, pending in pairs(entries or {}) do
@@ -508,6 +619,8 @@ end
 
 function Moves.reset(backend)
     local failures = {}
+    local stopped,failure = pcall(stop_state_cast,backend)
+    if not stopped then failures[#failures+1] = tostring(failure) end
     for _, active in pairs(backend.complete_move_active or {}) do
         if active.phase_entered and active.spec.completion_when then
             local ok, failure = pcall(function()
@@ -541,6 +654,7 @@ function Moves.reset(backend)
 end
 
 function Moves.discard(backend)
+    backend.complete_move_state_cast = nil
     backend.complete_move_inputs = nil
     backend.complete_move_active = nil
     backend.complete_move_pending = nil
@@ -560,6 +674,9 @@ function Moves.dispatch(backend, spec, phase, bypass,settings,bindingId)
     if not valid(component) then return false,"ability system component unavailable" end
     local allowed,reason = eligible(backend,component,spec,true,settings)
     if not allowed then return false,reason end
+    if spec.state_effect then
+        return begin_state_cast(backend,component,spec,bindingId,settings)
+    end
     if spec.execution_type then
         local execution = backend:invoke(backend.pawn, "/Script/Engine.Actor:GetComponentByClass",
             backend:object("/Script/SGameExecution.ExecutionComponent"))

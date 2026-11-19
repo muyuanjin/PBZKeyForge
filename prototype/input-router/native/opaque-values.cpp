@@ -310,6 +310,47 @@ namespace PBZOpaqueValues
         request.copy(L"RawValue",value,L"ReturnValue");
         request.invoke(subsystem);
     }
+    bool inputActive(UObject* player,UObject* library,UFunction* make,UFunction* modify,
+        UFunction* update,UFunction* convert,unsigned char valueType,float delta,double x,double y,double z,
+        const std::vector<UObject*>& mappingModifiers,const std::vector<UObject*>& mappingTriggers,
+        const std::vector<UObject*>& actionModifiers,const std::vector<UObject*>& actionTriggers)
+    {
+        Parameters value(make,{L"X",L"Y",L"Z",L"ValueType",L"ReturnValue"});
+        value.write(L"X",x);value.write(L"Y",y);value.write(L"Z",z);value.write(L"ValueType",valueType);
+        value.invoke(library);
+        auto stage=[&](const auto& modifiers,const auto& triggers) {
+            for (auto* modifier:modifiers)
+            {
+                Parameters request(modify,{L"PlayerInput",L"CurrentValue",L"DeltaTime",L"ReturnValue"});
+                request.write(L"PlayerInput",player);
+                request.write(L"DeltaTime",delta);
+                request.copy(L"CurrentValue",value,L"ReturnValue");
+                request.invoke(modifier);
+                value.copy(L"ReturnValue",request,L"ReturnValue");
+            }
+            // Recovery probes are restricted to continuous native Down pipelines.
+            bool triggered=triggers.empty();
+            for (auto* trigger:triggers)
+            {
+                Parameters request(update,{L"PlayerInput",L"ModifiedValue",L"DeltaTime",L"ReturnValue"});
+                request.write(L"PlayerInput",player);
+                request.write(L"DeltaTime",delta);
+                request.copy(L"ModifiedValue",value,L"ReturnValue");
+                request.invoke(trigger);
+                triggered=triggered || *static_cast<unsigned char*>(request.at(L"ReturnValue"))==2;
+            }
+            return triggered;
+        };
+        bool mappingActive=stage(mappingModifiers,mappingTriggers);
+        bool actionActive=stage(actionModifiers,actionTriggers);
+        Parameters converted(convert,{L"ActionValue",L"ReturnValue"});
+        converted.copy(L"ActionValue",value,L"ReturnValue");converted.invoke(library);
+        struct Vector { double x,y,z; };
+        auto* result=field(convert,L"ReturnValue");
+        if (result->GetElementSize()!=sizeof(Vector)) throw std::runtime_error("Input vector layout differs");
+        Vector vector;std::memcpy(&vector,converted.at(result),sizeof(vector));
+        return mappingActive && actionActive && (vector.x!=0 || vector.y!=0 || vector.z!=0);
+    }
     struct LuaView { void* state; };
     template<class Operation> int call(void* state,Operation operation)
     {
@@ -392,5 +433,27 @@ extern "C" __declspec(dllexport) int pbz_input_start_hold(void* state)
         auto* subsystem=pointer<UObject>(lua);auto* library=pointer<UObject>(lua);
         auto* make=pointer<UFunction>(lua);auto* inject=pointer<UFunction>(lua);auto* action=pointer<UObject>(lua);
         hold(subsystem,library,make,inject,action);return 1;
+    });
+}
+extern "C" __declspec(dllexport) int pbz_input_active(void* state)
+{
+    using namespace PBZOpaqueValues;
+    return call(state,[](const auto& lua) {
+        auto* player=pointer<UObject>(lua);auto* library=pointer<UObject>(lua);
+        auto* make=pointer<UFunction>(lua);auto* modify=pointer<UFunction>(lua);
+        auto* update=pointer<UFunction>(lua);auto* convert=pointer<UFunction>(lua);
+        auto type=static_cast<unsigned char>(lua.get_integer(1));
+        float delta=static_cast<float>(lua.get_number(1));
+        double x=lua.get_number(1),y=lua.get_number(1),z=lua.get_number(1);
+        auto objects=[&]() {
+            std::vector<UObject*> result;
+            auto count=lua.get_integer(1);
+            for (long long i=0;i<count;++i) result.push_back(pointer<UObject>(lua));
+            return result;
+        };
+        auto mappingModifiers=objects();auto mappingTriggers=objects();
+        auto actionModifiers=objects();auto actionTriggers=objects();
+        return inputActive(player,library,make,modify,update,convert,type,delta,x,y,z,
+            mappingModifiers,mappingTriggers,actionModifiers,actionTriggers) ? 1 : 0;
     });
 }

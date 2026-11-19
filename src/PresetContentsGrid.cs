@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
@@ -128,7 +128,11 @@ namespace PBZKeyForge
             if (rule.Invincible) parts.Add(I18n.Str("binding.effects.invincible"));
             if (rule.DamageMultiplier != 1) parts.Add(I18n.Str("binding.tuning.damage") + " ×" + Number(rule.DamageMultiplier));
             if (rule.StartupSpeed != 1) parts.Add(I18n.Str("binding.tuning.startup") + " ×" + Number(rule.StartupSpeed));
+            if (rule.AttackSpeed != 1) parts.Add(I18n.Str("binding.tuning.attack") + " ×" + Number(rule.AttackSpeed));
             if (rule.RecoverySpeed != 1) parts.Add(I18n.Str("binding.tuning.recovery") + " ×" + Number(rule.RecoverySpeed));
+            if (rule.RecoveryMode != "native") parts.Add(I18n.Str("binding.recovery." + rule.RecoveryMode)
+                + " · " + I18n.Str("binding.recovery.delay") + " " + rule.RecoveryDelay.ToString("0.##")
+                + " · " + I18n.Str("binding.recovery.blend") + " " + rule.RecoveryBlend.ToString("0.##"));
             if (rule.Trigger == "axis") { parts.Add(I18n.Str("unified.threshold") + ": " + Number(rule.Threshold)); parts.Add(I18n.Str("editing.direction") + ": " + I18n.Str("editing." + rule.AxisDirection)); }
             if (!string.IsNullOrWhiteSpace(rule.WhenLua)) parts.Add(I18n.Str("ruleeditor.when") + ": " + rule.WhenLua);
             if (!string.IsNullOrWhiteSpace(rule.EvaluateLua)) parts.Add(I18n.Str("ruleeditor.evaluate") + ": " + rule.EvaluateLua);

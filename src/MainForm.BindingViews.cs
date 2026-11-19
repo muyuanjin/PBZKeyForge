@@ -44,6 +44,8 @@ namespace PBZKeyForge
             };
             keyBindings.EditAction += delegate(string action) { ShowActionRelations(action); };
             keyBindings.EditBindingRequested += delegate(BindingEntry entry) { EditActionBinding(entry.FunctionId, entry); };
+            keyBindings.RebindBindingRequested += RebindActionBinding;
+            keyBindings.InformationRequested += delegate(string title, string content) { ShowFeedbackDialog(content, title); };
             keyBindings.RemoveBindingRequested += delegate(BindingEntry entry) { TryAction(delegate { currentBindings.Remove(entry); }); };
             keyBindings.RestoreBindingRequested += delegate(BindingEntry entry) { TryAction(delegate { currentBindings.Restore(entry); }); };
             keyBindings.EditRelation += delegate(string action, string key, bool add)
@@ -159,7 +161,7 @@ namespace PBZKeyForge
                 currentBindings = ViewWorkspace(gamepad, SelectedFamilyIndex);
                 keyBindings.Workspace = currentBindings;
                 var scopes = new[] { ViewWorkspace(false, -1) }.Concat(Session.ControllerFamilies.Select(family => ViewWorkspace(true, family.Index))).ToArray();
-                string snapshotSource = BindingEditSignature;
+                string snapshotSource = keyEnhancement.ToJson();
                 var snapshots = scopes.Select(workspace => workspace.SnapshotWithSource(snapshotSource)).ToArray();
                 keyboardBindingChanges = snapshots.Where(snapshot => !snapshot.Gamepad).SelectMany(snapshot => snapshot.Differences(false)).Select(change => change.Action).Distinct().Count();
                 gamepadBindingChanges = snapshots.Where(snapshot => snapshot.Gamepad).SelectMany(snapshot => snapshot.Differences(false)).Select(change => change.Action).Distinct().Count();
@@ -247,7 +249,19 @@ namespace PBZKeyForge
                             if (dialog.RemoveRequested) currentBindings.Remove(entry);
                             else if (entry == null) currentBindings.Add(action, dialog.Result);
                             else currentBindings.Replace(entry, dialog.Result);
-                        });
+                        }, false);
+            }
+            finally { EndModal(); RenderSession(); }
+        }
+
+        void RebindActionBinding(BindingEntry entry)
+        {
+            if (currentBindings == null || Session == null || Session.IsResetPending) return;
+            modalActive = true;
+            try
+            {
+                using (var dialog = new UnifiedActionChoiceDialog(currentBindings, entry.Keys.FirstOrDefault(), EnableKeyEnhancementEditing, null, entry, true))
+                    dialog.ShowDialog(this);
             }
             finally { EndModal(); RenderSession(); }
         }

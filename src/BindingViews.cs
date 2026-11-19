@@ -439,12 +439,13 @@ namespace PBZKeyForge
         }
     }
 
-    internal sealed class RelationshipButton : EditorButton
+    internal sealed partial class RelationshipButton : EditorButton
     {
         public bool Custom, Pending, Removed, Unknown, Fixed, IsOffline, KeyEnhancementOwned;
         public string DetailText, IdentityText;
         protected override void OnPaint(PaintEventArgs e)
         {
+            if (Compact) { PaintCompact(e); return; }
             float scale = e.Graphics.DpiX / 96f; EditorArtwork.ClearSurface(this, e.Graphics, Hovered ? EditorTheme.Hover : EditorTheme.Floating);
             int inset = (int)(12 * scale), iconSize = (int)(24 * scale), left = inset + iconSize + (int)(12 * scale);
             Image icon = EditorArtwork.ActionIcon(ActionId);
@@ -553,16 +554,21 @@ namespace PBZKeyForge
         readonly TableLayoutPanel columns = new EditorLayout { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = Padding.Empty };
         readonly Panel devices = new EditorPanel(), selected = new EditorPanel();
         readonly Panel detail = new EditorPanel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = EditorTheme.Surface };
-        readonly TableLayoutPanel keyCommands = new EditorLayout { Dock = DockStyle.Bottom, ColumnCount = 3, RowCount = 1, Margin = Padding.Empty };
+        readonly TableLayoutPanel keyCommands = new EditorLayout { Dock = DockStyle.Bottom, ColumnCount = 2, RowCount = 1, Margin = Padding.Empty };
+        readonly Panel keyHeader = new EditorPanel { Dock = DockStyle.Top }, listHeader = new EditorPanel { Dock = DockStyle.Top };
+        readonly Label panelTitle = BindingViewText.Label("", 24), scope = BindingViewText.Label("", 24), listTitle = BindingViewText.Label("", 24);
         readonly Label hint = BindingViewText.Label("", 24), heading = BindingViewText.Label("", 30), count = BindingViewText.Label("", 24);
         readonly Label notice = BindingViewText.Label("", 40);
         readonly BindingLegend legend = new BindingLegend { Dock = DockStyle.Bottom, Height = 28 };
         readonly ToolTip ownershipTip = new ToolTip();
-        readonly EditorButton add = new EditorButton { Dock = DockStyle.Top }, reset = new EditorButton { Dock = DockStyle.Top },
+        readonly EditorButton add = new EditorButton { Primary = true, AccentColor = EditorTheme.KeyEnhancementStrong },
             actionView = new EditorButton { Dock = DockStyle.Top }, keyTools = new EditorButton { Dock = DockStyle.Top };
         public BindingWorkspace Workspace;
         public event Action<string> AddFunctionRequested;
-        public event Action<BindingEntry> EditBindingRequested, RemoveBindingRequested, RestoreBindingRequested;
+        public event Action<BindingEntry> EditBindingRequested, RebindBindingRequested, RemoveBindingRequested, RestoreBindingRequested;
+        public event Action<string, string> InformationRequested;
+        RelationshipRow selectedRow;
+        string renderedKey;
         readonly List<RelationshipRow> actionRows = new List<RelationshipRow>();
         DeviceDiagram diagram;
         ActionRelations[] rawRelations, relations;
@@ -572,6 +578,7 @@ namespace PBZKeyForge
         bool currentPad;
         int currentFamily;
         string selectedKey;
+        bool canRestoreKey;
         Font headingFont;
         public event Action<string> EditAction;
         public event Action<string, string, bool> EditRelation;
@@ -589,16 +596,21 @@ namespace PBZKeyForge
             Controls.Add(legend);
             hint.ForeColor = notice.ForeColor = EditorTheme.Muted;
             UpdateHeadingFont();
-            devices.Controls.Add(hint); selected.Controls.Add(detail); selected.Controls.Add(keyCommands); selected.Controls.Add(count); selected.Controls.Add(heading);
-            keyCommands.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 44));
-            keyCommands.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 34));
-            keyCommands.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 22));
+            devices.Controls.Add(hint); selected.Controls.Add(detail); selected.Controls.Add(keyCommands); selected.Controls.Add(listHeader); selected.Controls.Add(keyHeader);
+            keyHeader.Controls.AddRange(new Control[] { heading, panelTitle, count, scope });
+            listHeader.Controls.Add(listTitle);
+            keyHeader.Layout += delegate { LayoutKeyHeader(); };
+            listHeader.Layout += delegate { LayoutKeyHeader(); };
+            keyHeader.Paint += delegate(object sender, PaintEventArgs e) { using (var pen = new Pen(EditorTheme.Line)) e.Graphics.DrawLine(pen, 8, keyHeader.Height - 1, keyHeader.Width - 8, keyHeader.Height - 1); };
+            keyCommands.Paint += delegate(object sender, PaintEventArgs e) { using (var pen = new Pen(EditorTheme.Line)) e.Graphics.DrawLine(pen, 8, 0, keyCommands.Width - 8, 0); };
+            keyCommands.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58));
+            keyCommands.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42));
             keyCommands.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             keyCommands.Height = Font.Height + 24;
-            add.Dock = reset.Dock = keyTools.Dock = DockStyle.Fill;
-            add.Margin = reset.Margin = keyTools.Margin = new Padding(1, 3, 1, 3);
-            keyCommands.Controls.Add(add, 0, 0); keyCommands.Controls.Add(reset, 1, 0); keyCommands.Controls.Add(keyTools, 2, 0);
-            foreach (var command in new[] { add, reset, keyTools })
+            add.Dock = keyTools.Dock = DockStyle.Fill;
+            add.Margin = keyTools.Margin = new Padding(1, 3, 1, 3);
+            keyCommands.Controls.Add(add, 0, 0); keyCommands.Controls.Add(keyTools, 1, 0);
+            foreach (var command in new[] { add, keyTools })
             {
                 var button = command;
                 button.TextChanged += delegate { ownershipTip.SetToolTip(button, button.Text); };
@@ -627,19 +639,58 @@ namespace PBZKeyForge
                 var menu = new ContextMenuStrip();
                 menu.Items.Add(I18n.Str("editing.move"), null, delegate { if (MoveSelectedKey != null) MoveSelectedKey(selectedKey, false); });
                 menu.Items.Add(I18n.Str("editing.swap"), null, delegate { if (MoveSelectedKey != null) MoveSelectedKey(selectedKey, true); });
+                menu.Items.Add(new ToolStripSeparator());
+                var restore = menu.Items.Add(I18n.Str("views.restorekey"), null, delegate { if (RestoreSelectedKey != null) RestoreSelectedKey(selectedKey); });
+                restore.Enabled = canRestoreKey;
                 menu.Closed += delegate { BeginInvoke((Action)delegate { menu.Dispose(); }); };
                 menu.Show(keyTools, new Point(0, keyTools.Height));
             };
-            reset.Click += delegate { if (RestoreSelectedKey != null) RestoreSelectedKey(selectedKey); };
             actionView.Click += delegate { if (ActionViewRequested != null) ActionViewRequested(); };
+            LayoutKeyHeader();
+        }
+        void LayoutKeyHeader()
+        {
+            if (keyHeader == null || heading == null || add == null) return;
+            float scale = IsHandleCreated ? DeviceDpiScale() : 1f;
+            int inset = (int)(12 * scale), cap = Font.Height * 2 + (int)(12 * scale);
+            keyHeader.Height = cap + inset * 2;
+            heading.Dock = panelTitle.Dock = count.Dock = scope.Dock = listTitle.Dock = DockStyle.None;
+            heading.TextAlign = ContentAlignment.MiddleCenter; heading.Padding = Padding.Empty; heading.BackColor = EditorTheme.Floating;
+            int capWidth = Math.Max(cap, Math.Min(keyHeader.Width / 3, TextRenderer.MeasureText(heading.Text, heading.Font).Width + inset * 2));
+            heading.SetBounds(inset, inset, capWidth, cap);
+            int left = heading.Right + inset;
+            int scopeWidth = Math.Min(keyHeader.Width / 3, TextRenderer.MeasureText(scope.Text, scope.Font).Width + inset);
+            scope.SetBounds(Math.Max(left, keyHeader.Width - scopeWidth - inset), inset, scopeWidth, Font.Height + inset);
+            panelTitle.SetBounds(left, inset, Math.Max(1, scope.Left - left), Font.Height + inset);
+            count.SetBounds(left, inset + Font.Height + inset, Math.Max(1, keyHeader.Width - left - inset), Font.Height + 4);
+            panelTitle.Padding = count.Padding = scope.Padding = Padding.Empty;
+            scope.TextAlign = ContentAlignment.MiddleRight; scope.ForeColor = EditorTheme.KeyEnhancement;
+            count.ForeColor = EditorTheme.Muted;
+            listHeader.Height = Font.Height + inset * 2;
+            listTitle.SetBounds(inset, inset, Math.Max(1, listHeader.Width - inset * 2), Font.Height); listTitle.Padding = Padding.Empty;
+            keyCommands.Height = Font.Height + inset * 3;
+            keyCommands.Padding = new Padding(inset, (int)(6 * scale), inset, (int)(6 * scale));
+        }
+        float DeviceDpiScale() { return DeviceDpi / 96f; }
+        void SelectBindingRow(RelationshipRow row)
+        {
+            detail.SuspendLayout();
+            try
+            {
+                selectedRow = row;
+                foreach (var item in actionRows) if (item.Edit.Compact) item.SetSelected(item == row);
+            }
+            finally { detail.ResumeLayout(true); }
         }
         void UpdateHeadingFont()
         {
             if (heading == null) return;
             Font previous = headingFont;
             heading.Font = headingFont = new Font(Font, FontStyle.Bold);
+            panelTitle.Font = headingFont;
             if (keyCommands != null) keyCommands.Height = Font.Height + 24;
             if (previous != null) previous.Dispose();
+            LayoutKeyHeader();
         }
         protected override void OnFontChanged(EventArgs e)
         { base.OnFontChanged(e); UpdateHeadingFont(); }
@@ -717,7 +768,8 @@ namespace PBZKeyForge
             if (Workspace != null) { RenderWorkspaceKey(); return; }
             var session = currentSession;
             bool pad = currentPad;
-            keyTools.Text = I18n.Str("editing.keytools") + "…"; keyTools.Enabled = !currentSession.IsResetPending;
+            keyTools.Text = I18n.Str("editor.more") + " ▾"; keyTools.Enabled = !currentSession.IsResetPending;
+            panelTitle.Text = I18n.Str("views.keybindings"); listTitle.Text = I18n.Str("views.boundfunctions"); scope.Text = "";
             heading.Text = BindingButton.FriendlyKey(selectedKey); heading.Height = Font.Height + 16;
             var summary = new KeyRelations { Key = selectedKey,
                 Current = relations.Where(r => r.Keys.Contains(selectedKey)).ToArray(),
@@ -791,8 +843,7 @@ namespace PBZKeyForge
                     edit.AccessibleName = edit.Text + " · " + I18n.Str(edit.Pending ? session.IsOffline ? "offline.pending" : "views.pending" : isRemoved ? "views.removedshort" : custom ? "views.savedcustom" : "views.original"); edit.Invalidate();
                 }
                 add.Text = "+ " + I18n.Str("views.addaction"); add.Enabled = !session.IsResetPending;
-                reset.Text = I18n.Str("views.restorekey");
-                reset.Enabled = summary.CurrentComplete && summary.FactoryComplete && summary.Differs && !session.IsResetPending;
+                canRestoreKey = summary.CurrentComplete && summary.FactoryComplete && summary.Differs && !session.IsResetPending;
                 notice.Height = Font.Height * 2 + 4; notice.Text = I18n.Str("views.partial");
                 actionView.Height = Font.Height + 16; actionView.Text = I18n.Str("views.actionview");
                 notice.Visible = actionView.Visible = !summary.CurrentComplete || !summary.FactoryComplete;
@@ -804,7 +855,8 @@ namespace PBZKeyForge
         }
         void RenderWorkspaceKey()
         {
-            keyTools.Text = I18n.Str("editing.keytools") + "…"; keyTools.Enabled = !currentSession.IsResetPending;
+            keyTools.Text = I18n.Str("editor.more") + " ▾"; keyTools.Enabled = !currentSession.IsResetPending;
+            panelTitle.Text = I18n.Str("views.keybindings"); listTitle.Text = I18n.Str("views.boundfunctions"); scope.Text = I18n.Str("schemes.scope");
             heading.Text = BindingButton.FriendlyKey(selectedKey); heading.Height = Font.Height + 16;
             var entries = (workspaceEntries ?? Workspace.GetSnapshot()).Where(entry => entry.Keys.Concat(string.IsNullOrEmpty(entry.Axis) ? new string[0] : new[] { entry.Axis })
                 .Concat(entry.Rule == null ? new string[0] : entry.Rule.Steps.SelectMany(step => step).Concat(entry.Rule.Watch))
@@ -830,12 +882,16 @@ namespace PBZKeyForge
                     if (i == actionRows.Count)
                     {
                         var added = new RelationshipRow();
+                        added.UseCompactLayout();
                         Action editBinding = delegate {
                             if (added.Entry.IsNative && added.Entry.Id == null) { if (EditAction != null) EditAction(added.Entry.FunctionId); }
                             else if (EditBindingRequested != null) EditBindingRequested(added.Entry);
                         };
-                        added.Edit.Click += delegate { editBinding(); };
-                        added.Settings.Click += delegate { editBinding(); };
+                        added.Edit.Click += delegate { SelectBindingRow(added); };
+                        added.Edit.GotFocus += delegate { SelectBindingRow(added); };
+                        added.Settings.Click += delegate { SelectBindingRow(added); editBinding(); };
+                        added.Information.Click += delegate { if (InformationRequested != null) InformationRequested(added.Edit.Text, added.Details); };
+                        added.Rebind.Click += delegate { if (RebindBindingRequested != null) RebindBindingRequested(added.Entry); };
                         added.Operation.Click += delegate {
                             var clicked = added.Entry;
                             if (clicked.Suppressed || !clicked.Enabled) { if (RestoreBindingRequested != null) RestoreBindingRequested(clicked); }
@@ -845,28 +901,39 @@ namespace PBZKeyForge
                     }
                     var row = actionRows[i]; var entry = entries[i]; row.Entry = entry; row.InputKeys = entry.Keys;
                     var function = Workspace.Functions.First(item => item.Id == entry.FunctionId);
-                    row.Height = Font.Height * 3 + 24;
                     row.Edit.ActionId = entry.FunctionId; row.Edit.Text = function.Label;
-                    row.Edit.IdentityText = UnifiedBindingUi.FunctionIdentity(function);
-                    row.Edit.DetailText = UnifiedBindingUi.EntryDescription(entry) + " · " + UnifiedBindingUi.EntryScope(entry);
+                    row.Edit.IdentityText = UnifiedBindingUi.FunctionKind(function);
+                    string variant = ActionCatalogLabels.Label(function.Id, "");
+                    if (variant.Length > 0) row.Edit.IdentityText += " · " + variant;
+                    row.Edit.DetailText = UnifiedBindingUi.EntryDescription(entry);
+                    if (!entry.SchemeScoped && (!entry.IsNative || entry.IsRuntimeBinding || entry.ReadOnly)) row.Edit.DetailText += " · " + UnifiedBindingUi.EntryScope(entry);
                     row.Settings.Text = UnifiedBindingUi.Text("edit"); row.Settings.Enabled = !currentSession.IsResetPending;
                     row.Settings.AccessibleName = UnifiedBindingUi.Text("edit") + " " + function.Label + " · " + UnifiedBindingUi.BindingText(entry);
+                    row.Rebind.Text = I18n.Str("binding.rebind");
+                    row.Rebind.Enabled = !currentSession.IsResetPending && (!entry.IsNative || !entry.Suppressed && entry.Id != null);
+                    row.Rebind.AccessibleName = row.Rebind.Text + " " + function.Label + " · " + UnifiedBindingUi.BindingText(entry);
                     row.Edit.Removed = entry.Suppressed || !entry.Active; row.Edit.Pending = entry.Pending; row.Edit.Custom = !entry.IsDefault;
                     row.Edit.KeyEnhancementOwned = entry.ExecutionOwner == "scheduler"; row.Edit.IsOffline = currentSession.IsOffline;
-                    row.Operation.AutoSize = true; row.Operation.AutoSizeMode = AutoSizeMode.GrowAndShrink;
                     row.Operation.Text = entry.Suppressed && entry.IsDefault ? I18n.Str("views.restore") : entry.Suppressed || !entry.Enabled ? I18n.Str("binding.enable") : I18n.Str("binding.unbind");
                     row.Operation.Enabled = !currentSession.IsResetPending && (!entry.IsNative || !entry.ReadOnly || Workspace.KeyEnhancementEnabled);
                     row.Operation.AccessibleName = row.Operation.Text + " " + UnifiedBindingUi.BindingText(entry);
-                    ownershipTip.SetToolTip(row.Edit, GameMoveNames.Details(function.Id) + Environment.NewLine + function.TechnicalName + Environment.NewLine + UnifiedBindingUi.FunctionIdentity(function)
+                    row.Details = GameMoveNames.Details(function.Id) + Environment.NewLine + function.TechnicalName + Environment.NewLine + UnifiedBindingUi.FunctionIdentity(function)
                         + Environment.NewLine + UnifiedBindingUi.EntryDescription(entry) + Environment.NewLine + UnifiedBindingUi.EntryScope(entry)
-                        + Environment.NewLine + UnifiedBindingUi.EntryExecution(entry) + Environment.NewLine + UnifiedBindingUi.EntryPolicy(entry));
+                        + Environment.NewLine + UnifiedBindingUi.EntryExecution(entry) + Environment.NewLine + UnifiedBindingUi.EntryPolicy(entry);
+                    ownershipTip.SetToolTip(row.Information, row.Details);
+                    ownershipTip.SetToolTip(row.Edit, row.Details);
+                    row.Information.AccessibleName = I18n.Str("binding.details") + " " + function.Label;
+                    row.Information.Text = I18n.Str("binding.details");
+                    row.PerformLayout();
                     row.Edit.Invalidate();
                 }
                 add.Text = "+ " + I18n.Str("views.addaction"); add.Enabled = !currentSession.IsResetPending;
-                reset.Text = I18n.Str("views.restorekey"); reset.Enabled = !currentSession.IsResetPending && entries.Any(entry => !entry.IsDefault || entry.Suppressed || !entry.Enabled || entry.Pending);
+                canRestoreKey = !currentSession.IsResetPending && entries.Any(entry => !entry.IsDefault || entry.Suppressed || !entry.Enabled || entry.Pending);
                 notice.Visible = actionView.Visible = false;
                 var order = actionRows.Cast<Control>().Concat(new Control[] { notice, actionView }).Reverse().ToArray();
                 for (int i = 0; i < order.Length; i++) detail.Controls.SetChildIndex(order[i], i);
+                if (renderedKey != selectedKey || selectedRow == null || !actionRows.Contains(selectedRow)) selectedRow = actionRows.FirstOrDefault();
+                renderedKey = selectedKey; SelectBindingRow(selectedRow); LayoutKeyHeader();
             }
             finally { detail.ResumeLayout(true); }
         }
@@ -875,11 +942,71 @@ namespace PBZKeyForge
         {
             public BindingEntry Entry;
             public string[] InputKeys = new string[0];
-            public readonly EditorButton Operation = new EditorButton { Dock = DockStyle.Right };
-            public readonly EditorButton Settings = new EditorButton { Name = "editBinding", Dock = DockStyle.Right, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(8, 0, 8, 0) };
+            public readonly EditorButton Operation = new BindingPanelButton { Dock = DockStyle.Right };
+            public readonly EditorButton Settings = new BindingPanelButton { Name = "editBinding", Dock = DockStyle.Right, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(8, 0, 8, 0) };
+            public readonly EditorButton Rebind = new BindingPanelButton { Name = "rebindBinding", Visible = false, Dock = DockStyle.Right, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(8, 0, 8, 0) };
+            public readonly EditorButton Information = new BindingPanelButton { Name = "bindingDetails" };
+            public string Details;
+            public Panel Tools;
+            bool selectionInitialized;
             public readonly RelationshipButton Edit = new RelationshipButton { Dock = DockStyle.Fill };
             public RelationshipRow()
-            { DoubleBuffered = true; Dock = DockStyle.Top; Padding = new Padding(0, 3, 0, 3); BackColor = EditorTheme.Surface; Settings.Text = UnifiedBindingUi.Text("edit"); Controls.Add(Edit); Controls.Add(Settings); Controls.Add(Operation); }
+            { DoubleBuffered = true; Dock = DockStyle.Top; Padding = new Padding(0, 3, 0, 3); BackColor = EditorTheme.Surface; Settings.Text = UnifiedBindingUi.Text("edit"); Controls.Add(Edit); Controls.Add(Settings); Controls.Add(Rebind); Controls.Add(Operation); }
+            public void UseCompactLayout()
+            {
+                SuspendLayout();
+                Edit.Compact = true; Padding = Padding.Empty;
+                Tools = new EditorPanel();
+                foreach (var button in new[] { Settings, Rebind, Operation, Information })
+                {
+                    button.Dock = DockStyle.None; button.AutoSize = false; button.Visible = true;
+                    button.ForeColor = EditorTheme.KeyEnhancement; Tools.Controls.Add(button);
+                }
+                Edit.Dock = DockStyle.None;
+                Edit.Controls.Add(Tools);
+                Tools.BringToFront();
+                ResumeLayout(true);
+            }
+            public void SetSelected(bool value)
+            {
+                Edit.AccessibleDescription = Details;
+                if (selectionInitialized && Edit.Selected == value) return;
+                selectionInitialized = true;
+                Edit.Selected = value;
+                BackColor = Edit.BackColor = Tools.BackColor = value ? RelationshipButton.SelectedSurface : EditorTheme.Floating;
+                Edit.Invalidate(); Invalidate();
+            }
+            protected override void OnLayout(LayoutEventArgs e)
+            {
+                base.OnLayout(e);
+                if (!Edit.Compact || Tools == null) return;
+                float scale = DeviceDpi / 96f;
+                int inset = (int)(10 * scale), command = Math.Max((int)(26 * scale), Font.Height + (int)(6 * scale));
+                int gap = (int)(4 * scale), bottom = inset + Font.Height + gap;
+                int cardHeight = bottom + command + inset;
+                Height = cardHeight + (int)(6 * scale);
+                Edit.SetBounds(0, 0, Width, cardHeight);
+                var commands = new[] { Settings, Rebind, Operation, Information };
+                var widths = commands.Select(button => TextRenderer.MeasureText(button.Text, button.Font).Width).ToArray();
+                int available = Math.Max(4, Width - inset * 3 - (int)(24 * scale) - (int)(32 * scale));
+                int padding = Math.Max(0, Math.Min((int)(12 * scale), (available - widths.Sum()) / commands.Length));
+                double ratio = Math.Min(1, available / (double)Math.Max(1, widths.Sum()));
+                int left = 0;
+                for (int i = 0; i < commands.Length; i++)
+                {
+                    int width = Math.Max(1, (int)(widths[i] * ratio) + padding);
+                    commands[i].SetBounds(left, 0, width, command); left += width;
+                }
+                Tools.SetBounds(Math.Max(0, Width - inset - left), bottom, left, command);
+                Edit.CommandsWidth = Width - Tools.Left;
+            }
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                base.OnPaint(e);
+                if (!Edit.Compact) return;
+                using (var brush = new SolidBrush(EditorTheme.Surface)) e.Graphics.FillRectangle(brush, 0, Height - 6, Width, 6);
+                if (Edit.Selected) using (var brush = new SolidBrush(EditorTheme.KeyEnhancement)) e.Graphics.FillRectangle(brush, 0, 0, 3, Height - 6);
+            }
             protected override void WndProc(ref Message message)
             { if (!EditorWindow.PassResizeHit(this, ref message)) base.WndProc(ref message); }
         }

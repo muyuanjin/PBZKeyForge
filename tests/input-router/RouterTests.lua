@@ -461,6 +461,18 @@ do
 end
 
 do
+    local router,_,step=rig({
+        {id="original",input_group="original",keys={"J"},trigger="press",consume=true,priority=1,outputs={"first"}},
+        {id="rebound",input_group="original",keys={"J"},trigger="press",consume=true,priority=1,outputs={"second"}},
+        {id="unrelated",keys={"J"},trigger="press",outputs={"unrelated"}}
+    },{first={kind="event",tag="first"},second={kind="event",tag="second"},unrelated={kind="event",tag="unrelated"}})
+    local seen={}
+    for _,event in ipairs(step(0,{J=1})) do seen[event.target]=true end
+    check(router.consumed.J=="original" and seen.first and seen.second and not seen.unrelated,
+        "split outputs must share the consumed input and block unrelated bindings")
+end
+
+do
     local _,_,step=rig({{id="positive",axis="X",axis_direction="positive",trigger="axis",outputs={"a"}}})
     check(#step(0,{X=-1})==0,"positive axis accepted negative direction")
     check(step(.1,{X=1})[1].phase=="started","positive axis rejected positive direction")
@@ -752,5 +764,17 @@ do
     events=step(.09,{K=1},{allowed=true})
     check(#events==1 and events[1].target=="stance" and events[1].phase=="completed",
         "suspension retained repeating defense while waiting for release")
+end
+for _,setting in ipairs({{"attack_speed",3},{"recovery_mode","input"},{"recovery_delay",.4},{"recovery_blend",.3}}) do
+    for _,reversed in ipairs({false,true}) do
+        local first={id="first",keys={"G"},outputs={"shared"}}
+        local second={id="second",keys={"H"},outputs={"shared"}}
+        second[setting[1]]=setting[2]
+        local _,_,step=rig(reversed and {second,first} or {first,second},
+            {shared={kind="move",path="shared",move_id="shared",tag="shared"}})
+        local events=step(0,{G=1,H=1})
+        check(#events==2 and events[1].settings~=events[2].settings,
+            "independent attack/recovery settings must not merge complete-move requests: "..setting[1])
+    end
 end
 print("RouterTests: " .. count .. " assertions passed")

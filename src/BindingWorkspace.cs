@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -34,7 +34,9 @@ namespace PBZKeyForge
         public bool? KeepNativeTrigger;
         public bool BypassResources, BypassRestrictions, SuperArmor, Invincible;
         public string[] RestrictionBypasses = { "equipment", "training", "space", "stance", "predecessor", "cooldown" };
-        public double DamageMultiplier = 1, StartupSpeed = 1, RecoverySpeed = 1;
+        public double DamageMultiplier = 1, StartupSpeed = 1, AttackSpeed = 1, RecoverySpeed = 1;
+        public string RecoveryMode = "native";
+        public double RecoveryDelay = .15, RecoveryBlend = .15;
         public string[] Keys = new string[0];
         public double Seconds = .25, Interval = .3, Threshold = .5;
         public int Count = 2, Priority, OutputIndex = -1;
@@ -81,6 +83,7 @@ namespace PBZKeyForge
         string functionsLanguage;
         string functionsProfile;
         string[] customFunctionNames;
+        HashSet<string> catalogFunctionIds;
         BindingSnapshot snapshotCache;
         string snapshotCacheKey;
         string snapshotCacheSource;
@@ -224,7 +227,8 @@ namespace PBZKeyForge
             get
             {
                 var currentRules = RulesFor(config).ToArray();
-                var customNames = config.CustomFunctions.Concat(currentRules.SelectMany(rule => rule.Outputs))
+                var definitions = config.CustomFunctions.Concat(currentRules.SelectMany(rule => rule.Outputs)).ToArray();
+                var customNames = definitions.Where(output => catalogFunctionIds == null || !catalogFunctionIds.Contains(OutputFunction(output)))
                     .Select(output => OutputFunction(output) + "\n" + output.Name + "\n" + output.Kind + "\n"
                         + output.Path + "\n" + output.Tag + "\n" + output.Property + "\n" + output.Code + "\n" + output.MappingName).Distinct().ToArray();
                 if (functions != null && functionsLanguage == I18n.Current && functionsProfile == session.SelectedProfile + config.SelectedSchemeId + string.Join(";", config.Schemes.Select(item => item.Id + item.Name))
@@ -251,7 +255,11 @@ namespace PBZKeyForge
                         RequiresKeyEnhancement = true, Targets = new[] { target } };
                     result.Add(function);
                 }
-                foreach (var output in config.CustomFunctions.Concat(currentRules.SelectMany(rule => rule.Outputs)))
+                catalogFunctionIds = new HashSet<string>(result.Select(item => item.Id), StringComparer.Ordinal);
+                customNames = definitions.Where(output => !catalogFunctionIds.Contains(OutputFunction(output)))
+                    .Select(output => OutputFunction(output) + "\n" + output.Name + "\n" + output.Kind + "\n"
+                        + output.Path + "\n" + output.Tag + "\n" + output.Property + "\n" + output.Code + "\n" + output.MappingName).Distinct().ToArray();
+                foreach (var output in definitions)
                 {
                     string id = OutputFunction(output);
                     if (!result.Any(item => item.Id == id)) result.Add(new BindingFunction { Id = id, Label = string.IsNullOrWhiteSpace(output.Name) ? FunctionLabel(id) : output.Name, TechnicalName = output.Path ?? output.Tag ?? output.Property,
@@ -470,7 +478,8 @@ namespace PBZKeyForge
                             Trigger = rule.DefaultTrigger ? "default" : rule.Trigger,
                             Seconds = rule.Seconds, Interval = rule.Interval, Threshold = rule.Threshold, Count = rule.Count, Priority = rule.Priority, BypassResources = rule.BypassResources,
                             BypassRestrictions = rule.BypassRestrictions, RestrictionBypasses = rule.RestrictionBypasses.ToArray(),
-                            DamageMultiplier = rule.DamageMultiplier, StartupSpeed = rule.StartupSpeed, RecoverySpeed = rule.RecoverySpeed,
+                            DamageMultiplier = rule.DamageMultiplier, StartupSpeed = rule.StartupSpeed, AttackSpeed = rule.AttackSpeed, RecoverySpeed = rule.RecoverySpeed,
+                            RecoveryMode = rule.RecoveryMode, RecoveryDelay = rule.RecoveryDelay, RecoveryBlend = rule.RecoveryBlend,
                             SuperArmor = rule.SuperArmor, Invincible = rule.Invincible,
                             RuleId = rule.Id, OutputIndex = i, Rule = new JavaScriptSerializer().Deserialize<KeyEnhancementRule>(serialized), OutputValue = rule.Outputs[i].Kind == "action" || rule.Outputs[i].Kind == "mapping" ? rule.Outputs[i].Value : null,
                             Enabled = rule.Enabled, Active = source.Enabled && rule.Enabled && KeyEnhancementInputPlan.SupportsMapping(rule.Outputs[i]), Shared = rule.Outputs.Count > 1,
@@ -545,7 +554,7 @@ namespace PBZKeyForge
         public static bool IsPlainBinding(BindingEntry entry)
         {
             var rule = entry.Rule;
-            return !entry.BypassResources && !entry.BypassRestrictions && !entry.SuperArmor && !entry.Invincible && entry.DamageMultiplier == 1 && entry.StartupSpeed == 1 && entry.RecoverySpeed == 1
+            return !entry.BypassResources && !entry.BypassRestrictions && !entry.SuperArmor && !entry.Invincible && entry.DamageMultiplier == 1 && entry.StartupSpeed == 1 && entry.AttackSpeed == 1 && entry.RecoverySpeed == 1 && entry.RecoveryMode == "native"
                 && entry.Trigger == "default" && entry.Keys.Length == 1 && entry.OutputValue == null
                 && entry.Priority == 0 && entry.Enabled && (rule == null || !rule.Consume && rule.ConsumeKeys.Count == 0
                     && string.IsNullOrWhiteSpace(rule.WhenLua) && string.IsNullOrWhiteSpace(rule.EvaluateLua)
@@ -721,7 +730,8 @@ namespace PBZKeyForge
             rule.BypassResources = specification.BypassResources;
             rule.BypassRestrictions = specification.BypassRestrictions; rule.RestrictionBypasses = specification.RestrictionBypasses.ToArray();
             rule.SuperArmor = specification.SuperArmor; rule.Invincible = specification.Invincible;
-            rule.DamageMultiplier = specification.DamageMultiplier; rule.StartupSpeed = specification.StartupSpeed; rule.RecoverySpeed = specification.RecoverySpeed;
+            rule.DamageMultiplier = specification.DamageMultiplier; rule.StartupSpeed = specification.StartupSpeed; rule.AttackSpeed = specification.AttackSpeed; rule.RecoverySpeed = specification.RecoverySpeed;
+            rule.RecoveryMode = specification.RecoveryMode; rule.RecoveryDelay = specification.RecoveryDelay; rule.RecoveryBlend = specification.RecoveryBlend;
         }
 
         public BindingEntry Replace(BindingEntry current, BindingEntry specification)

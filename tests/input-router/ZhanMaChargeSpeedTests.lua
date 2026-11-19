@@ -89,7 +89,7 @@ update(firstBullet,"Act",1.25,"first bullet preparation restores the native atta
 update(1.4,"Act",1.25,"first damage window retains its native rate")
 update(1.8,"Act",1.25,"the interval between both attacks retains its native rate")
 update(1.9548537731170654,"Act",1.25,"second damage window retains its native rate")
-update(2.5,"Combo",1.25,"combo phase is independent of charge tuning")
+update(2.5,"Combo",5,"recovery starts after the last attack even before native Cancel")
 update(3.1,"Cancel",5,"recovery retains its separate multiplier")
 
 hooks[play].pre(parameter(instance),parameter(failedTimeline),parameter(.75))

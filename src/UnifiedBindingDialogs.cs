@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
@@ -53,13 +53,15 @@ namespace PBZKeyForge
         internal static string EntryDescription(BindingEntry entry)
         { return BindingEntryText.EntryDescription(entry); }
         internal static string FunctionIdentity(BindingFunction function)
+        { return FunctionKind(function) + " · " + UnifiedActionChoiceDialog.FunctionCode(function); }
+        internal static string FunctionKind(BindingFunction function)
         {
             string kind = function.NativeAction != null ? Text("nativefunction")
                 : function.FixedKeys != null ? I18n.Str("unified.groups.movement")
                 : function.Id.StartsWith("move:", StringComparison.Ordinal) ? CompleteMoveCatalog.KindLabel(function.Id)
                 : function.Id.StartsWith("action:", StringComparison.Ordinal) ? I18n.Str("binding.function.action")
                 : function.Id.StartsWith("ability:", StringComparison.Ordinal) ? I18n.Str("binding.function.ability") : Text("customtarget");
-            return kind + " · " + UnifiedActionChoiceDialog.FunctionCode(function);
+            return kind;
         }
         internal static bool UsesKey(BindingEntry entry, string key)
         {
@@ -124,7 +126,11 @@ namespace PBZKeyForge
             if (entry.SuperArmor) parts.Add(I18n.Str("binding.effects.superArmor"));
             if (entry.Invincible) parts.Add(I18n.Str("binding.effects.invincible"));
             if (entry.StartupSpeed != 1) parts.Add(I18n.Str("binding.tuning.startup") + " ×" + entry.StartupSpeed.ToString("0.##"));
+            if (entry.AttackSpeed != 1) parts.Add(I18n.Str("binding.tuning.attack") + " ×" + entry.AttackSpeed.ToString("0.##"));
             if (entry.RecoverySpeed != 1) parts.Add(I18n.Str("binding.tuning.recovery") + " ×" + entry.RecoverySpeed.ToString("0.##"));
+            if (entry.RecoveryMode != "native") parts.Add(I18n.Str("binding.recovery." + entry.RecoveryMode)
+                + " · " + I18n.Str("binding.recovery.delay") + " " + entry.RecoveryDelay.ToString("0.##")
+                + " · " + I18n.Str("binding.recovery.blend") + " " + entry.RecoveryBlend.ToString("0.##"));
             if (entry.Rule != null && entry.Rule.ConsumeKeys.Count > 0)
                 parts.Add(I18n.Str("ownership.policy.consumesome", string.Join(" + ", entry.Rule.ConsumeKeys.Select(BindingButton.FriendlyKey))));
             else if (entry.Rule != null && entry.Rule.Consume) parts.Add(I18n.Str("ownership.policy.consumeall"));
@@ -153,7 +159,7 @@ namespace PBZKeyForge
         readonly TextBox search = UnifiedBindingUi.Search();
         readonly Timer searchTimer = new Timer { Interval = 90 };
         readonly ComboBox groups = new EditorComboBox();
-        readonly ListBox functions = new ListBox();
+        readonly BindingFunctionList functions = new BindingFunctionList();
         readonly EditorButton accept = UnifiedBindingUi.Button(I18n.Str("views.add"), "addSelectedAction");
         readonly Label status = new EditorLabel { AutoSize = true, Dock = DockStyle.Fill, MaximumSize = new Size(620, 0), ForeColor = EditorTheme.Muted };
         readonly ToolTip tip = new ToolTip();
@@ -162,6 +168,7 @@ namespace PBZKeyForge
             BackColor = EditorTheme.Surface, ForeColor = EditorTheme.Muted, Margin = new Padding(4, 6, 4, 6) };
         Dictionary<string, BindingEntry[]> assigned = new Dictionary<string, BindingEntry[]>();
         readonly BindingEntry template;
+        readonly bool replaceBinding;
         readonly CheckBox nativeAbilityTrigger = new EditorCheckBox { Name = "nativeAbilityTrigger", Dock = DockStyle.Fill, AutoSize = true, ThreeState = true };
         string selectedGroup = "native";
         int hoveredFunction = -1;
@@ -172,14 +179,18 @@ namespace PBZKeyForge
         public UnifiedActionChoiceDialog(BindingWorkspace workspace, string key, Func<bool> enableRequested, Action changed)
             : this(workspace, key, enableRequested, changed, null) { }
         public UnifiedActionChoiceDialog(BindingWorkspace workspace, string key, Func<bool> enableRequested, Action changed, BindingEntry template)
+            : this(workspace, key, enableRequested, changed, template, false) { }
+        public UnifiedActionChoiceDialog(BindingWorkspace workspace, string key, Func<bool> enableRequested, Action changed, BindingEntry template, bool replaceBinding)
         {
-            this.template = template;
+            SuspendLayout();
+            this.template = template; this.replaceBinding = replaceBinding;
             this.workspace = workspace; this.key = key; this.enableRequested = enableRequested; this.changed = changed;
-            selectedGroup = workspace.KeyEnhancementEnabled ? "" : "native";
-            UnifiedBindingUi.Form(this, I18n.Str("views.addaction") + " · " + BindingButton.FriendlyKey(key), new Size(760, 700), new Size(560, 520));
-            var root = UnifiedBindingUi.Grid(1); root.Padding = new Padding(16, 10, 16, 12); root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100)); root.RowCount = 6;
+            selectedGroup = replaceBinding || workspace.KeyEnhancementEnabled ? "" : "native";
+            UnifiedBindingUi.Form(this, I18n.Str(replaceBinding ? "binding.rebind" : "views.addaction") + " · " + BindingButton.FriendlyKey(key), new Size(760, 700), new Size(560, 520));
+            if (replaceBinding) { accept.Text = I18n.Str("binding.rebind"); accept.Name = "rebindSelectedAction"; }
+            var root = UnifiedBindingUi.Grid(1); root.SuspendLayout(); root.Font = Font; root.Padding = new Padding(16, 10, 16, 12); root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100)); root.RowCount = 6;
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 32)); root.RowStyles.Add(new RowStyle(SizeType.Absolute, 38)); root.RowStyles.Add(new RowStyle(SizeType.Absolute, 38)); root.RowStyles.Add(new RowStyle(SizeType.Percent, 100)); root.RowStyles.Add(new RowStyle(SizeType.Absolute, 100)); root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            root.Controls.Add(UnifiedBindingUi.Label(I18n.Str("editing.multiselect")), 0, 0); root.Controls.Add(search, 0, 1);
+            root.Controls.Add(UnifiedBindingUi.Label(I18n.Str(replaceBinding ? "binding.rebindhelp" : "editing.multiselect")), 0, 0); root.Controls.Add(search, 0, 1);
             groups.Name = "functionGroup"; groups.Dock = DockStyle.Fill; groups.DropDownStyle = ComboBoxStyle.DropDownList;
             var allFunctions = workspace.FunctionChoices;
             groups.Items.Add(new FunctionGroup { Path = "", Label = I18n.Str("unified.groups.all") + " (" + allFunctions.Length + ")" });
@@ -210,8 +221,8 @@ namespace PBZKeyForge
             };
             root.Controls.Add(groups, 0, 2);
             functions.Dock = DockStyle.Fill; functions.BackColor = EditorTheme.Surface; functions.ForeColor = EditorTheme.Ink; functions.BorderStyle = BorderStyle.FixedSingle;
-            functions.DrawMode = DrawMode.OwnerDrawFixed; functions.ItemHeight = Font.Height * 3 + 20; functions.IntegralHeight = false;
-            functions.SelectionMode = SelectionMode.MultiExtended;
+            functions.ItemHeight = Font.Height * 3 + 20;
+            functions.MultiSelect = !replaceBinding;
             functions.DrawItem += DrawFunction; functions.SelectedIndexChanged += delegate { if (!populating) UpdateSelection(); }; functions.DoubleClick += delegate { AddSelected(); };
             functions.MouseMove += delegate(object sender, MouseEventArgs e) {
                 int index = functions.IndexFromPoint(e.Location); if (index == hoveredFunction) return; hoveredFunction = index;
@@ -222,7 +233,7 @@ namespace PBZKeyForge
             functions.HandleCreated += delegate { EditorArtwork.DarkScrollbars(functions); }; root.Controls.Add(functions, 0, 3);
             selectionDetails.HandleCreated += delegate { EditorArtwork.DarkScrollbars(selectionDetails); };
             root.Controls.Add(selectionDetails, 0, 4);
-            var footer = UnifiedBindingUi.Grid(2); footer.AutoSize = true; footer.RowCount = 4;
+            var footer = UnifiedBindingUi.Grid(2); footer.SuspendLayout(); footer.Font = Font; footer.AutoSize = true; footer.RowCount = 4;
             footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50)); footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
             for (int row = 0; row < 4; row++) footer.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             status.ForeColor = EditorTheme.Muted; status.AutoSize = true; footer.Controls.Add(status, 0, 0); footer.SetColumnSpan(status, 2);
@@ -245,6 +256,7 @@ namespace PBZKeyForge
                 }
             };
             var cancel = UnifiedBindingUi.Button(I18n.Str("editor.cancel"), "cancel"); cancel.DialogResult = DialogResult.Cancel;
+            custom.Visible = configure.Visible = !replaceBinding;
             foreach (var button in new[] { custom, configure, cancel, accept }) button.Dock = DockStyle.Fill;
             footer.Controls.Add(custom, 0, 2); footer.Controls.Add(configure, 1, 2); footer.Controls.Add(cancel, 0, 3); footer.Controls.Add(accept, 1, 3); root.Controls.Add(footer, 0, 5);
             searchTimer.Tick += delegate { searchTimer.Stop(); Populate(false); };
@@ -254,6 +266,9 @@ namespace PBZKeyForge
                 searchTimer.Stop(); searchTimer.Start();
             };
             Controls.Add(root); AcceptButton = accept; CancelButton = cancel; Populate(false);
+            if (replaceBinding && template != null)
+                functions.SelectedIndex = Enumerable.Range(0, functions.Items.Count).FirstOrDefault(index => ((BindingFunction)functions.Items[index]).Id == template.FunctionId, functions.SelectedIndex);
+            footer.ResumeLayout(false); root.ResumeLayout(false); ResumeLayout(true);
         }
         void FlushSearch()
         {
@@ -264,45 +279,55 @@ namespace PBZKeyForge
         {
             if (!assignedLoaded)
             {
-                assigned = workspace.GetSnapshot().Where(entry => !entry.Suppressed).GroupBy(entry => entry.FunctionId)
+                assigned = workspace.Snapshot().Entries.Where(entry => !entry.Suppressed).GroupBy(entry => entry.FunctionId)
                     .ToDictionary(group => group.Key, group => group.ToArray());
                 assignedLoaded = true;
             }
             hoveredFunction = -1; tip.SetToolTip(functions, "");
             string selected = preserveSelection && functions.SelectedItem is BindingFunction ? ChoiceKey((BindingFunction)functions.SelectedItem) : null;
             populating = true;
-            functions.BeginUpdate(); functions.Items.Clear(); string query = search.Text.Trim();
+            functions.SuspendLayout(); string query = search.Text.Trim();
             changingGroups = true;
             groups.SelectedIndex = Enumerable.Range(0, groups.Items.Count).FirstOrDefault(index => ((FunctionGroup)groups.Items[index]).Path == (query.Length > 0 ? "" : selectedGroup), 0);
             groups.Enabled = query.Length == 0; changingGroups = false;
-            var matches = new List<object>();
+            var matches = new List<BindingFunction>();
             foreach (var function in workspace.FindFunctionChoices(query))
                 if (query.Length > 0 || string.IsNullOrEmpty(selectedGroup) || function.GroupPathText == selectedGroup
                     || function.GroupPathText.StartsWith(selectedGroup + "/", StringComparison.Ordinal)) matches.Add(function);
-            functions.Items.AddRange(matches.ToArray());
+            functions.SetItems(matches.ToArray());
             functions.SelectedIndex = selected == null ? -1 : Enumerable.Range(0, functions.Items.Count)
                 .FirstOrDefault(index => ChoiceKey((BindingFunction)functions.Items[index]) == selected, -1);
             if (functions.SelectedIndex < 0 && functions.Items.Count > 0)
                 functions.SelectedIndex = query.Length > 0 ? 0 : Enumerable.Range(0, functions.Items.Count).FirstOrDefault(index => !((BindingFunction)functions.Items[index]).RequiresKeyEnhancement, 0);
-            functions.EndUpdate(); functions.Enabled = true; populating = false; UpdateSelection();
+            functions.ResumeLayout(true); functions.Enabled = true; populating = false; UpdateSelection();
         }
         void UpdateSelection()
         {
+            var root = functions.Parent;
+            var footer = nativeAbilityTrigger.Parent;
+            root.SuspendLayout(); footer.SuspendLayout();
+            try { RenderSelection(); }
+            finally { footer.ResumeLayout(true); root.ResumeLayout(true); }
+        }
+        void RenderSelection()
+        {
             var function = functions.SelectedItem as BindingFunction; accept.Enabled = function != null;
-            var nativeFunctions = functions.SelectedItems.Cast<BindingFunction>().Where(UnifiedBindingUi.HasNativeTrigger)
+            var selected = functions.SelectedItems.Cast<BindingFunction>().ToArray();
+            var nativeFunctions = selected.Where(UnifiedBindingUi.HasNativeTrigger)
                 .GroupBy(item => item.Id).Select(group => group.First()).ToArray();
-            nativeAbilityTrigger.Visible = nativeFunctions.Length > 0;
+            nativeAbilityTrigger.Visible = !replaceBinding && nativeFunctions.Length > 0;
             bool[] choices = nativeFunctions.Select(item => workspace.UsesNativeTrigger(item.Id)).Distinct().ToArray();
             nativeAbilityTrigger.ThreeState = choices.Length > 1;
             nativeAbilityTrigger.CheckState = choices.Length == 1 ? choices[0] ? CheckState.Checked : CheckState.Unchecked : CheckState.Indeterminate;
-            status.Text = functions.SelectedItems.Cast<BindingFunction>().Any(item => item.RequiresKeyEnhancement) && !workspace.KeyEnhancementEnabled ? UnifiedBindingUi.Text("requiresbrief") : "";
+            status.Text = selected.Any(item => item.RequiresKeyEnhancement) && !workspace.KeyEnhancementEnabled ? UnifiedBindingUi.Text("requiresbrief") : "";
             status.ForeColor = function != null && function.RequiresKeyEnhancement && !workspace.KeyEnhancementEnabled ? EditorTheme.KeyEnhancement : EditorTheme.Muted;
-            selectionDetails.Text = function == null ? "" : UnifiedBindingUi.FunctionIdentity(function) + Environment.NewLine
+            string details = function == null ? "" : UnifiedBindingUi.FunctionIdentity(function) + Environment.NewLine
                 + string.Join(" / ", function.GroupLabels) + Environment.NewLine + AssignmentText(function, true);
             string usage = function == null ? "" : CompleteMoveCatalog.Usage(function.Id);
             string nativeDetails = function == null ? "" : GameMoveNames.Details(function.Id, search.Text);
-            if (nativeDetails.Length > 0) selectionDetails.Text = nativeDetails + Environment.NewLine + selectionDetails.Text;
-            if (usage.Length > 0) selectionDetails.Text = usage + Environment.NewLine + selectionDetails.Text;
+            if (nativeDetails.Length > 0) details = nativeDetails + Environment.NewLine + details;
+            if (usage.Length > 0) details = usage + Environment.NewLine + details;
+            selectionDetails.Text = details;
             tip.SetToolTip(selectionDetails, function == null ? "" : function.TechnicalName);
         }
         string AssignmentText(BindingFunction function, bool full)
@@ -322,7 +347,12 @@ namespace PBZKeyForge
             var entry = template == null ? new BindingEntry { FunctionId = function.Id, Keys = new[] { key }, Trigger = "default" }
                 : serializer.Deserialize<BindingEntry>(serializer.Serialize(template));
             entry.KeepNativeTrigger = NativeTriggerChoice;
-            try { workspace.AddFunctions(functions.SelectedItems.Cast<BindingFunction>().Select(item => item.Id), entry); Result = function.Id; if (changed != null) changed(); DialogResult = DialogResult.OK; Close(); }
+            try
+            {
+                if (replaceBinding) workspace.Rebind(template, function.Id);
+                else workspace.AddFunctions(functions.SelectedItems.Cast<BindingFunction>().Select(item => item.Id), entry);
+                Result = function.Id; if (changed != null) changed(); DialogResult = DialogResult.OK; Close();
+            }
             catch (Exception ex) { status.Text = ex.Message; status.ForeColor = EditorTheme.AccentHover; }
         }
         bool? NativeTriggerChoice
@@ -529,6 +559,7 @@ namespace PBZKeyForge
                     var operations = row.GetControlFromPosition(1, 0);
                     operations.Controls["toggleBinding"].Text = I18n.Str(entry.Enabled ? "binding.disable" : "binding.enable");
                     operations.Controls["removeBinding"].Text = I18n.Str(entry.Suppressed ? "views.restore" : "binding.unbind");
+                    operations.Controls["rebindBinding"].Enabled = !entry.IsNative || !entry.Suppressed;
                     string explanation = UnifiedBindingUi.EntryExecution(entry) + Environment.NewLine + UnifiedBindingUi.EntryPolicy(entry);
                     tip.SetToolTip(text, function.TechnicalName + Environment.NewLine + explanation + (entry.Shared ? Environment.NewLine + UnifiedBindingUi.Text("shared") : ""));
                     if (bindings.Controls.GetChildIndex(row) != i) bindings.Controls.SetChildIndex(row, i);
@@ -572,10 +603,16 @@ namespace PBZKeyForge
             var toggle = UnifiedBindingUi.Button("", "toggleBinding");
             toggle.Click += delegate { var item = (BindingEntry)row.Tag; Apply(delegate { workspace.SetEnabled(item, !item.Enabled); }); };
             var edit = UnifiedBindingUi.Button(UnifiedBindingUi.Text("edit"), "editBinding"); edit.Click += delegate { Edit((BindingEntry)row.Tag); };
+            var rebind = UnifiedBindingUi.Button(I18n.Str("binding.rebind"), "rebindBinding");
+            rebind.Click += delegate {
+                var item = (BindingEntry)row.Tag;
+                using (var picker = new UnifiedActionChoiceDialog(workspace, item.Keys.FirstOrDefault(), enableRequested, changed, item, true)) picker.ShowDialog(this);
+                RenderBindings();
+            };
             var remove = UnifiedBindingUi.Button("", "removeBinding");
             remove.Click += delegate { var item = (BindingEntry)row.Tag; Apply(delegate { if (item.Suppressed) workspace.Restore(item); else workspace.Remove(item); }); };
             var tools = UnifiedBindingUi.Button("⋯", "bindingTools"); tools.MinimumSize = new Size(34, 34); tools.AccessibleName = I18n.Str("editing.copy");
-            operations.Controls.AddRange(new Control[] { toggle, edit, remove, tools }); row.Controls.Add(operations, 1, 0);
+            operations.Controls.AddRange(new Control[] { toggle, edit, rebind, remove, tools }); row.Controls.Add(operations, 1, 0);
             var menu = new ContextMenuStrip();
             menu.Items.Add(I18n.Str("editing.copy"), null, delegate {
                 var item = (BindingEntry)row.Tag;
@@ -637,7 +674,10 @@ namespace PBZKeyForge
         readonly CheckedListBox restrictionBypasses = new CheckedListBox { Name = "restrictionBypasses", CheckOnClick = true, BorderStyle = BorderStyle.None, IntegralHeight = false };
         readonly CheckBox superArmor = new EditorCheckBox { Name = "superArmor", AutoSize = true };
         readonly CheckBox invincible = new EditorCheckBox { Name = "invincible", AutoSize = true };
-        readonly NumericUpDown damageMultiplier = Number(1), startupSpeed = Number(1), recoverySpeed = Number(1);
+        readonly NumericUpDown damageMultiplier = Number(1), startupSpeed = Number(1), attackSpeed = Number(1), recoverySpeed = Number(1);
+        readonly ComboBox recoveryMode = new EditorComboBox { Name = "recoveryMode", DropDownStyle = ComboBoxStyle.DropDownList };
+        readonly NumericUpDown recoveryDelay = Number(.15m), recoveryBlend = Number(.15m);
+        static readonly string[] RecoveryModes = { "native", "input", "auto" };
         readonly CheckedListBox consumeKeys = new CheckedListBox();
         readonly NumericUpDown priority = Number(0), outputX = Number(0), outputY = Number(0), outputZ = Number(0);
         readonly ComboBox outputMode = new EditorComboBox();
@@ -675,7 +715,7 @@ namespace PBZKeyForge
             this.workspace = workspace; this.function = workspace.FindFunctionChoice(functionId, label); this.current = current; this.multipleFunctions = multipleFunctions;
             UnifiedBindingUi.Form(this, function.Label + " · " + UnifiedBindingUi.FunctionIdentity(function), new Size(640, 600), new Size(500, 440));
             var root = UnifiedBindingUi.Grid(1); root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100)); root.Padding = new Padding(16, 10, 16, 12); root.RowCount = 4;
-            root.SuspendLayout();
+            root.SuspendLayout(); root.Font = Font;
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100)); root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             scroll = new EditorPanel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = EditorTheme.Surface }; scroll.HandleCreated += delegate { EditorArtwork.DarkScrollbars(scroll); };
             fields = new EditorLayout { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 1 }; fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -685,6 +725,7 @@ namespace PBZKeyForge
                 status.MaximumSize = new Size(width, 0);
             };
             fields.SuspendLayout(); scroll.SuspendLayout();
+            fields.Font = moreSettings.Font = sequenceSettings.Font = evaluatorSettings.Font = Font;
             scopeHint.Name = "bindingScope"; AddField(fields, scopeHint, 24);
             nativeAbilityTrigger.Name = "nativeAbilityTrigger"; nativeAbilityTrigger.Text = UnifiedBindingUi.Text("nativeAbilityTrigger"); nativeAbilityTrigger.ThreeState = multipleFunctions;
             tip.SetToolTip(nativeAbilityTrigger, UnifiedBindingUi.Text("nativeAbilityHelp"));
@@ -706,14 +747,14 @@ namespace PBZKeyForge
             Shown += delegate { SizeRestrictionChoices(); };
             ShowField(restrictionBypasses, bypassRestrictions.Checked);
             tip.SetToolTip(bypassRestrictions, I18n.Str("binding.restrictions.help"));
-            damageMultiplier.Name = "damageMultiplier"; startupSpeed.Name = "startupSpeed"; recoverySpeed.Name = "recoverySpeed";
+            damageMultiplier.Name = "damageMultiplier"; startupSpeed.Name = "startupSpeed"; attackSpeed.Name = "attackSpeed"; recoverySpeed.Name = "recoverySpeed";
             damageMultiplier.Minimum = .01m; damageMultiplier.Maximum = 100;
-            startupSpeed.Minimum = recoverySpeed.Minimum = .1m; startupSpeed.Maximum = recoverySpeed.Maximum = 10;
+            startupSpeed.Minimum = attackSpeed.Minimum = recoverySpeed.Minimum = .1m; startupSpeed.Maximum = attackSpeed.Maximum = recoverySpeed.Maximum = 10;
             SetNumber(damageMultiplier, current == null ? 1 : current.DamageMultiplier);
-            SetNumber(startupSpeed, current == null ? 1 : current.StartupSpeed); SetNumber(recoverySpeed, current == null ? 1 : current.RecoverySpeed);
-            bool combat = multipleFunctions || function.Targets.Any(target => target.Kind == "ability" || target.Kind == "move" || ResourceCostCatalog.IsCombatInput(target.Path)) || resourceKinds.Length > 0;
+            SetNumber(startupSpeed, current == null ? 1 : current.StartupSpeed); SetNumber(attackSpeed, current == null ? 1 : current.AttackSpeed); SetNumber(recoverySpeed, current == null ? 1 : current.RecoverySpeed);
+            bool combat = multipleFunctions || workspace.SupportsCombatTuning(functionId);
             ShowField(bypassRestrictions, combat || bypassRestrictions.Checked);
-            bool phaseSpeed = multipleFunctions || function.Targets.Any(target => target.Kind != "move" || CompleteMoveCatalog.SupportsPhaseSpeed(target.Tag));
+            bool phaseSpeed = multipleFunctions || workspace.SupportsPhaseSpeed(functionId);
             var damageRow = Parameter(I18n.Str("binding.tuning.damage"), damageMultiplier); AddField(fields, damageRow, 0); ShowField(damageRow, combat);
             superArmor.Text = I18n.Str("binding.effects.superArmor"); invincible.Text = I18n.Str("binding.effects.invincible");
             superArmor.Checked = current != null && current.SuperArmor; invincible.Checked = current != null && current.Invincible;
@@ -721,7 +762,21 @@ namespace PBZKeyForge
             AddField(fields, superArmor, 32); ShowField(superArmor, combat || superArmor.Checked);
             AddField(fields, invincible, 32); ShowField(invincible, combat || invincible.Checked);
             var startupRow = Parameter(I18n.Str("binding.tuning.startup"), startupSpeed); AddField(fields, startupRow, 0); ShowField(startupRow, combat && phaseSpeed);
+            var attackRow = Parameter(I18n.Str("binding.tuning.attack"), attackSpeed); AddField(fields, attackRow, 0); ShowField(attackRow, combat && phaseSpeed && (multipleFunctions || workspace.SupportsAttackSpeed(functionId)));
             var recoveryRow = Parameter(I18n.Str("binding.tuning.recovery"), recoverySpeed); AddField(fields, recoveryRow, 0); ShowField(recoveryRow, combat && phaseSpeed);
+            foreach (string mode in RecoveryModes) recoveryMode.Items.Add(I18n.Str("binding.recovery." + mode));
+            recoveryMode.SelectedIndex = Math.Max(0, Array.IndexOf(RecoveryModes, current == null ? "native" : current.RecoveryMode));
+            recoveryDelay.Name = "recoveryDelay"; recoveryBlend.Name = "recoveryBlend";
+            recoveryDelay.Maximum = 5; recoveryBlend.Minimum = .05m; recoveryBlend.Maximum = 1;
+            SetNumber(recoveryDelay, current == null ? .15 : current.RecoveryDelay); SetNumber(recoveryBlend, current == null ? .15 : current.RecoveryBlend);
+            var recoveryModeRow = Parameter(I18n.Str("binding.recovery.mode"), recoveryMode); AddField(fields, recoveryModeRow, 0);
+            var recoveryDelayRow = Parameter(I18n.Str("binding.recovery.delay"), recoveryDelay); AddField(fields, recoveryDelayRow, 0);
+            var recoveryBlendRow = Parameter(I18n.Str("binding.recovery.blend"), recoveryBlend); AddField(fields, recoveryBlendRow, 0);
+            bool recoverySupported = combat && (multipleFunctions || workspace.SupportsAttackSpeed(functionId));
+            ShowField(recoveryModeRow, recoverySupported);
+            Action recoveryFields = delegate { ShowField(recoveryDelayRow, recoverySupported && recoveryMode.SelectedIndex > 0); ShowField(recoveryBlendRow, recoverySupported && recoveryMode.SelectedIndex > 0); };
+            recoveryMode.SelectedIndexChanged += delegate { recoveryFields(); UpdatePreview(); }; recoveryFields();
+            tip.SetToolTip(recoveryMode, I18n.Str("binding.recovery.help"));
             trigger.DropDownStyle = ComboBoxStyle.DropDownList; trigger.Name = "bindingTrigger";
             foreach (string id in TriggerIds) trigger.Items.Add(UnifiedBindingUi.Text("trigger." + id));
             AddField(fields, Parameter(UnifiedBindingUi.Text("trigger"), trigger), 0);
@@ -856,7 +911,7 @@ namespace PBZKeyForge
             else axis.SelectedIndex = 0;
             inputChanged = consumptionChanged = consumeInitialized = false; trigger.SelectedIndexChanged += delegate { inputChanged = true; Parameters(); RefreshConsumeKeys(); }; axis.SelectedIndexChanged += delegate { UpdateAxisDirection(); RefreshConsumeKeys(); }; RenderCombination(); Parameters(); RefreshConsumeKeys();
             watchedKeys.ItemCheck += delegate { if (IsHandleCreated) BeginInvoke((Action)RefreshConsumeKeys); };
-            foreach (var number in new[] { seconds, interval, count, threshold, damageMultiplier, startupSpeed, recoverySpeed }) number.ValueChanged += delegate { UpdatePreview(); };
+            foreach (var number in new[] { seconds, interval, count, threshold, damageMultiplier, startupSpeed, attackSpeed, recoverySpeed, recoveryDelay, recoveryBlend }) number.ValueChanged += delegate { UpdatePreview(); };
             bypassResources.CheckedChanged += delegate { UpdatePreview(); };
             bypassRestrictions.CheckedChanged += delegate { ShowField(restrictionBypasses, bypassRestrictions.Checked); UpdatePreview(); };
             restrictionBypasses.ItemCheck += delegate { if (IsHandleCreated) BeginInvoke((Action)UpdatePreview); };
@@ -929,7 +984,9 @@ namespace PBZKeyForge
                 restrictionBypasses.SetItemChecked(index, current == null || current.RestrictionBypasses.Contains(BindingRestrictionKinds.All[index]));
             superArmor.Checked = current != null && current.SuperArmor; invincible.Checked = current != null && current.Invincible;
             SetNumber(damageMultiplier, current == null ? 1 : current.DamageMultiplier);
-            SetNumber(startupSpeed, current == null ? 1 : current.StartupSpeed); SetNumber(recoverySpeed, current == null ? 1 : current.RecoverySpeed);
+            SetNumber(startupSpeed, current == null ? 1 : current.StartupSpeed); SetNumber(attackSpeed, current == null ? 1 : current.AttackSpeed); SetNumber(recoverySpeed, current == null ? 1 : current.RecoverySpeed);
+            recoveryMode.SelectedIndex = Math.Max(0, Array.IndexOf(RecoveryModes, current == null ? "native" : current.RecoveryMode));
+            SetNumber(recoveryDelay, current == null ? .15 : current.RecoveryDelay); SetNumber(recoveryBlend, current == null ? .15 : current.RecoveryBlend);
             LoadOutput(current == null ? function.DefaultOutputValue : current.OutputValue);
             consume.Checked = rule != null && (rule.Consume || rule.ConsumeKeys.Count > 0);
             if (rule != null) retainedConsume.AddRange(rule.ConsumeKeys.Except(keys.Concat(rule.Watch).Concat(rule.Steps.SelectMany(step => step)).Concat(string.IsNullOrEmpty(current.Axis) ? new string[0] : new[] { current.Axis })));
@@ -1140,7 +1197,8 @@ namespace PBZKeyForge
             var specification = new BindingEntry { Keys = string.IsNullOrEmpty(SelectedKey()) ? new string[0] : new[] { SelectedKey() }, Trigger = plain ? "default" : "press",
                 BypassResources = bypassResources.Checked, BypassRestrictions = bypassRestrictions.Checked,
                 RestrictionBypasses = SelectedRestrictionBypasses(), SuperArmor = superArmor.Checked, Invincible = invincible.Checked, DamageMultiplier = (double)damageMultiplier.Value,
-                StartupSpeed = (double)startupSpeed.Value, RecoverySpeed = (double)recoverySpeed.Value };
+                StartupSpeed = (double)startupSpeed.Value, AttackSpeed = (double)attackSpeed.Value, RecoverySpeed = (double)recoverySpeed.Value,
+                RecoveryMode = RecoveryModes[Math.Max(0, recoveryMode.SelectedIndex)], RecoveryDelay = (double)recoveryDelay.Value, RecoveryBlend = (double)recoveryBlend.Value };
             bool native = !multipleFunctions && workspace.UsesSaveBinding(function.Id, specification, current);
             bindingEnabled.Enabled = true;
             bool schemeScoped = workspace.KeyEnhancementEnabled && workspace.Configuration.Schemes.Count > 0 && !function.Id.StartsWith("scheme:", StringComparison.Ordinal);
@@ -1226,7 +1284,8 @@ namespace PBZKeyForge
             entry.BypassResources = bypassResources.Checked;
             entry.BypassRestrictions = bypassRestrictions.Checked; entry.RestrictionBypasses = SelectedRestrictionBypasses();
             entry.SuperArmor = superArmor.Checked; entry.Invincible = invincible.Checked;
-            entry.DamageMultiplier = (double)damageMultiplier.Value; entry.StartupSpeed = (double)startupSpeed.Value; entry.RecoverySpeed = (double)recoverySpeed.Value;
+            entry.DamageMultiplier = (double)damageMultiplier.Value; entry.StartupSpeed = (double)startupSpeed.Value; entry.AttackSpeed = (double)attackSpeed.Value; entry.RecoverySpeed = (double)recoverySpeed.Value;
+            entry.RecoveryMode = RecoveryModes[Math.Max(0, recoveryMode.SelectedIndex)]; entry.RecoveryDelay = (double)recoveryDelay.Value; entry.RecoveryBlend = (double)recoveryBlend.Value;
             entry.OutputValue = outputMode.SelectedIndex == 0 ? null : new Dictionary<string, object> { { "x", (double)outputX.Value }, { "y", (double)outputY.Value }, { "z", (double)outputZ.Value } };
             if (consumptionChanged)
             {

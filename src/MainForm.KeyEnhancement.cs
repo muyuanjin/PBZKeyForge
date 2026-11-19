@@ -122,8 +122,9 @@ namespace PBZKeyForge
         string keyEnhancementError;
         bool renderingKeyEnhancement, keyEnhancementExternalChange, keyEnhancementUninstall;
 
-        bool KeyEnhancementPending { get { return keyEnhancement.DeploymentJson() != keyEnhancementBaseline.DeploymentJson() || keyEnhancementRepair || keyEnhancementUninstall; } }
-        bool HasKeyEnhancementConfiguration { get { return keyEnhancement.ToJson() != new KeyEnhancementConfiguration().ToJson(); } }
+        bool EnhancementDeploymentChanged { get { return !keyEnhancement.DeploymentEquals(keyEnhancementBaseline); } }
+        bool KeyEnhancementPending { get { return EnhancementDeploymentChanged || keyEnhancementRepair || keyEnhancementUninstall; } }
+        bool HasKeyEnhancementConfiguration { get { return keyEnhancement.Enabled || keyEnhancement.Schemes.Count > 0 || keyEnhancement.ToJson() != new KeyEnhancementConfiguration().ToJson(); } }
         bool keyEnhancementRepair;
         bool KeyEnhancementUpdatePending
         { get { return Session != null && !Session.IsOffline && keyEnhancement.Enabled && keyEnhancementRepair && !keyEnhancementUninstall; } }

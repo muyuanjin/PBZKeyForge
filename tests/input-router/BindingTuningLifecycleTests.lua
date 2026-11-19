@@ -118,7 +118,7 @@ for _,path in ipairs({forceClass,forceTag,
         local backend,cost,source,release,other,specs,grant,timeline,task=fixture()
         if createdInside then table.remove(specs,2) end
         cost:activate({ability_class=source.class},true,function() source.bIsActive=true;return true end,
-            {damage_multiplier=3,startup_speed=2,recovery_speed=4})
+            {damage_multiplier=3,startup_speed=2,attack_speed=3,recovery_speed=4,recovery_mode="input",recovery_delay=.4,recovery_blend=.2})
         cost:update()
         current=source
         local receiver=backend:receiver({receiver=path:find("AbilitySystemComponent",1,true) and "ability_system" or "ability_input"})
@@ -137,6 +137,11 @@ for _,path in ipairs({forceClass,forceTag,
         check(bullet.damage==3,"release projectile inherits damage on the actual attack instance")
         release['Action Phase']={TagName=FName("CharacterState.Action.Phase.Start")};cost:update()
         check(task.rate==2.5,"release startup inherits the requested speed")
+        release['Action Phase']={TagName=FName("CharacterState.Action.Phase.Act")};cost:update()
+        check(task.rate==3.75,"release attack inherits its own independent multiplier")
+        local inherited=cost.instances[release:GetAddress()]
+        check(inherited.recovery_mode=="input" and inherited.recovery_delay==.4 and inherited.recovery_blend==.2,
+            "native continuations retain their activation’s independent recovery policy")
         release['Action Phase']={TagName=FName("CharacterState.Action.Phase.Cancel")};cost:update()
         check(task.rate==5,"release recovery inherits the requested speed")
         release.bIsActive=false;cost:update()

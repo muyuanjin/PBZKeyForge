@@ -92,7 +92,7 @@ namespace PBZKeyForge
                     schemeStrip.Controls.Add(tab); return tab;
                 }).ToArray();
             }
-            bool sharedDirty = EnhancedSchemes && SharedSchemeContent(keyEnhancement) != SharedSchemeContent(keyEnhancementBaseline);
+            bool sharedDirty = EnhancedSchemes && !keyEnhancement.SharedSchemeEquals(keyEnhancementBaseline);
             foreach (var tab in schemeTabs)
             {
                 string id = (string)tab.Tag;
@@ -102,8 +102,7 @@ namespace PBZKeyForge
                 tab.AccentColor = EnhancedSchemes ? EditorTheme.KeyEnhancement : Color.Empty;
                 if (EnhancedSchemes)
                 {
-                    var previous = keyEnhancementBaseline.Schemes.FirstOrDefault(item => item.Id == id);
-                    tab.Dirty = previous == null || sharedDirty || SchemePresetContent(keyEnhancement, id) != SchemePresetContent(keyEnhancementBaseline, id);
+                    tab.Dirty = sharedDirty || !keyEnhancement.SchemeBindingsEqual(keyEnhancementBaseline, id);
                 }
                 else tab.Dirty = Session.HasProfileDraft(id);
                 tab.Enabled = !IsApplying; tab.Invalidate();
@@ -118,13 +117,6 @@ namespace PBZKeyForge
             string selection = EnhancedSchemes ? keyEnhancement.SelectedSchemeId : Session == null ? null : Session.SelectedProfile;
             bool reveal = selection != schemeSelection; schemeSelection = selection;
             LayoutSchemes(reveal);
-        }
-
-        static string SharedSchemeContent(KeyEnhancementConfiguration configuration)
-        {
-            configuration.StoreSelectedScheme();
-            return PresetValue(new { configuration.Enabled, configuration.RuntimeHotkeys, configuration.CustomFunctions,
-                configuration.Hooks, configuration.CustomLua, configuration.SchemeSwitchBindings });
         }
 
         void LayoutSchemes(bool reveal)

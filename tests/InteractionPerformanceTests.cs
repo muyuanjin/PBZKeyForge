@@ -40,7 +40,7 @@ public static class InteractionPerformanceTests
             .Concat(session.ControllerFamilies.Select(family => (BindingWorkspace)Call(form, "ViewWorkspace", true, family.Index))).ToArray();
         object[] snapshots = null;
         string sourceSignature = null;
-        Measure("binding edit signature", 5, delegate { sourceSignature = Property<string>(form, "BindingEditSignature"); });
+        Measure("binding snapshot source", 5, delegate { sourceSignature = Field<KeyEnhancementConfiguration>(form, "keyEnhancement").ToJson(); });
         Measure("three cached snapshots", 5, delegate { snapshots = scopes.Select(workspace => Call(workspace, "SnapshotWithSource", sourceSignature)).ToArray(); });
         var snapshotArray = Array.CreateInstance(snapshots[0].GetType(), snapshots.Length);
         Array.Copy(snapshots, snapshotArray, snapshots.Length);

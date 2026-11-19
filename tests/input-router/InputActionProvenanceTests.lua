@@ -100,6 +100,30 @@ activate(nil,"release and temporal triggers can recognize a native event with ze
 native:prepare_tuning(costs)
 native:restore()
 activate(policy,"restoring native input removes observation ownership")
+backend.config={resource_inputs={}}
+for _,path in ipairs({"/SGameLocomotionDriver/Input/IA_KeyboardMoveInput",
+    "/SGameLocomotionDriver/Input/IA_JoystickMoveInput","/PBZDeflectSystem/Input/IA_Dodge",
+    "/PBZDeflectSystem/Input/IA_Stance","/PBZInput/InputActions/IA_AttackH_Hold"}) do
+    local entry=source("RecoveryInput")
+    entry.action_path=path
+    native.coverage={entry};physical.RecoveryInput=0
+    check(not native:recovery_requested(costs),"idle keyboard/controller input preserves the recovery animation")
+    physical.RecoveryInput=.7
+    check(native:recovery_requested(costs),"movement, defense and attacks can request recovery: "..path)
+    entry.active_key="None"
+    check(not native:recovery_requested(costs),"consumed native inputs cannot cancel recovery")
+end
+for _,path in ipairs({"/Game/PBZContent/Input/InputActions/IA_OpenMapMenu","/SGameLocomotionDriver/Input/IA_MouseLookInput",
+    "/PBZInput/InputActions/IA_TakePhoto","/PBZInput/InputActions/IA_TakePhoto.IA_TakePhoto",
+    "/PBZInput/InputActions/IA_Sequence_Press_A_Cross","/PBZDeflectSystem/Input/IA_DeflectDebug"}) do
+    local entry=source("RecoveryInput");entry.action_path=path;native.coverage={entry};physical.RecoveryInput=1
+    check(not native:recovery_requested(costs),"non-combat input must preserve recovery: "..path)
+end
+local entry=source("RecoveryInput",{explicit});entry.action_path="/PBZDeflectSystem/Input/IA_Dodge"
+native.coverage={entry};native:prepare_tuning(costs);observed(explicit,1)
+check(not native:recovery_requested(costs),"an unrecognized temporal input cannot cancel recovery")
+observed(explicit,2)
+check(native:recovery_requested(costs),"a recognized native input requests recovery without trigger reevaluation")
 for path in pairs(costs.hooks) do UnregisterHook(path) end
 check(not next(hooks),"all transfer hooks are owned by tuning cleanup")
 print("InputActionProvenanceTests PASS "..checks)

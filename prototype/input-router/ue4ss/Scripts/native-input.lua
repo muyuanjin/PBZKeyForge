@@ -1,4 +1,5 @@
 local NativeInput = {}
+local Recovery = require("recovery")
 NativeInput.__index = NativeInput
 
 local function values(array)
@@ -563,6 +564,7 @@ function NativeInput:restore()
     self.masked, self.consumed, self.maintained, self.remapped, self.expanded = {}, {}, {}, {}, nil
     self.originals, self.observed, self.prepared_config, self.prepared_config_source = nil, nil, nil, nil
     self.observed_input = nil
+    self.gameplay_context = nil
     self.tuning_sources, self.tuning_triggers, self.tuning_coverage = nil, nil, nil
 end
 
@@ -571,6 +573,7 @@ function NativeInput:discard()
     self.masked, self.consumed, self.maintained, self.remapped, self.expanded = {}, {}, {}, {}, nil
     self.originals, self.observed, self.prepared_config, self.prepared_config_source = nil, nil, nil, nil
     self.observed_input, self.coverage, self.inventory = nil, nil, nil
+    self.gameplay_context = nil
     self.tuning_sources, self.tuning_triggers, self.tuning_coverage, self.tuning_costs = nil, nil, nil, nil
 end
 
@@ -623,7 +626,7 @@ function NativeInput:prepare()
         end
         return false
     end
-    local coverage, active_actions = {}, {}
+    local coverage, active_actions, gameplayContext = {}, {}, false
     self.maintained = {}
     for name, target in pairs(backend.config.targets or {}) do
         if target.kind == "mapping" then expanded[name] = {} end
@@ -672,6 +675,7 @@ function NativeInput:prepare()
         local key = self:original_key(index, mapping, current, frame)
         local actionPath = source_path(current)
         active_actions[actionPath] = true
+        if candidates[actionPath] then gameplayContext = true end
         local candidate = backend.config.unified_native and (candidates[actionPath] or requested_pipeline(actionPath, key)) or not backend.config.unified_native and movement[actionPath] and continuous_pipeline(current)
         local supported, reason = schedulable(current, key)
         local suppressed = backend:baseline_suppressed(mapping.Action, key, current.mapping_name, overrides_by_action[actionPath] or empty, current.action_name)
@@ -740,7 +744,9 @@ function NativeInput:prepare()
         for _, entry in ipairs(frame.rows) do expand(entry.mapping, entry.index, false, entry.current) end
     end
     for _, entry in ipairs(frame.templates) do
-        active_actions[source_path(entry.current)] = true
+        local actionPath = source_path(entry.current)
+        active_actions[actionPath] = true
+        if candidates[actionPath] then gameplayContext = true end
         if expand then expand(entry.mapping, entry.index, true, entry.current) end
     end
     local function active_target(target)
@@ -822,7 +828,7 @@ function NativeInput:prepare()
         end
         for name, source in pairs(sources) do
             local target = retained[name] and backend.dynamic_config.targets[name] or
-                {kind = "action", object = source.object,
+                {kind = "action", object = source.object, path = source_path(source),
                     native_action_id = tostring(address(source.object)),
                     modifier_objects = backend:clone_pipeline_objects(source.modifier_objects),
                     trigger_objects = backend:clone_pipeline_objects(source.trigger_objects),
@@ -884,6 +890,28 @@ function NativeInput:prepare()
                     when=function() return not self.consumed[key] end}
             end
         end
+        for _,target in pairs(config.targets) do
+            if target.native_continuous and target.resume_continuous then
+                if not target.recovery_pipeline then
+                    local action = target.object or backend:object(target.path,"InputAction")
+                    target.recovery_pipeline = {
+                        value_type=action.ValueType or 0,
+                        modifiers=backend:clone_pipeline_objects(target.modifier_objects or backend:object_array(target.modifiers,"InputModifier")),
+                        triggers=backend:clone_pipeline_objects(target.trigger_objects or backend:object_array(target.triggers,"InputTrigger")),
+                        action_modifiers=backend:clone_pipeline_objects(values(action.Modifiers)),
+                        action_triggers=backend:clone_pipeline_objects(values(action.Triggers))}
+                    backend:reset_trigger_objects(target.recovery_pipeline.triggers)
+                    backend:reset_trigger_objects(target.recovery_pipeline.action_triggers)
+                end
+                local pipeline = target.recovery_pipeline
+                for _,list in ipairs({pipeline.triggers,pipeline.action_triggers}) do
+                    for _,object in ipairs(list) do triggers[#triggers+1]=object end
+                end
+                for _,list in ipairs({pipeline.modifiers,pipeline.action_modifiers}) do
+                    for _,object in ipairs(list) do modifiers[#modifiers+1]=object end
+                end
+            end
+        end
         if #triggers > 0 or #modifiers > 0 then backend:hold_objects(triggers, modifiers) end
         backend.dynamic_config, backend.dynamic_contexts = config, {}
         backend.config_generation = backend.config_generation + 1
@@ -892,6 +920,7 @@ function NativeInput:prepare()
     end
     self:apply_masks(nil,nil,frame)
     self:observe(frame, settings)
+    self.gameplay_context = not backend.config.unified_native or gameplayContext
 end
 
 function NativeInput:engine_frame()
@@ -945,6 +974,19 @@ function NativeInput:native_contributes(action)
                 end
                 if evaluated and not blocked and implicit and (not explicit or triggered) then return true end
             end
+        end
+    end
+    return false
+end
+
+function NativeInput:recovery_requested(costs)
+    self:prepare_tuning(costs)
+    local seen = {}
+    for _,entry in ipairs(self.coverage or {}) do
+        local path = source_path(entry)
+        if Recovery.input_action(self.backend.config,path) and not seen[address(entry.object)] then
+            seen[address(entry.object)] = true
+            if self:native_contributes(entry.object) then return true end
         end
     end
     return false

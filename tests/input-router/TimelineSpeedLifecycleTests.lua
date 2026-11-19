@@ -119,7 +119,7 @@ for _,target in pairs(config.targets) do
         windows=windows+1
         local cost,instance,other,timeline,phase,native,restart,finish=fixture(target,window)
         local originalTask=instance.task
-        local settings={startup_speed=2,recovery_speed=4}
+        local settings={startup_speed=2,attack_speed=3,recovery_speed=4}
         cost:activate(target,false,function()
             return native(paths[6],true,true)
         end,settings)
@@ -128,11 +128,11 @@ for _,target in pairs(config.targets) do
                 or target.phase_window and state.phase_window==target.phase_window),
             "every compiled combat-art phase retains its windows after a native active-instance restart")
         check(originalTask.rate==1,"the preceding original combat art is not sped up")
-        phase("Act",window.entry_time,window.entry_time<window.attack_start and 2 or 1,
+        phase("Act",window.entry_time,window.entry_time<window.attack_start and 2 or window.entry_time<window.attack_end and 3 or 4,
             "phase startup scales before its retained attack after native autoplay without a reflected hook")
-        local attackRate=window.attack_start<window.attack_end and 1 or 4
-        phase("Act",window.attack_start,attackRate,"phase attack timing retains the native damage window")
-        phase("Combo",(window.attack_start+window.attack_end)/2,attackRate,"phase attack intervals retain native timing")
+        local attackRate=window.attack_start<window.attack_end and 3 or 4
+        phase("Act",window.attack_start,attackRate,"phase attack timing uses its independent multiplier")
+        phase("Combo",(window.attack_start+window.attack_end)/2,attackRate,"phase attack intervals use the attack multiplier")
         phase("Combo",window.attack_end,4,"finisher recovery uses the independent multiplier")
         finish()
         check(instance.task.rate==1,"each finisher restores its own native baseline")

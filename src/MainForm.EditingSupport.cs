@@ -17,7 +17,6 @@ namespace PBZKeyForge
             public KeyEnhancementConfiguration Configuration;
             public bool? Resource;
             public bool Uninstall;
-            public string Signature;
         }
         readonly Stack<BindingCheckpoint> bindingHistory = new Stack<BindingCheckpoint>();
         Panel feedbackPanel;
@@ -35,23 +34,20 @@ namespace PBZKeyForge
         [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr window, int id);
         [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr window);
 
-        string BindingEditSignature
-        { get { return Session.DraftSignature + "\n" + keyEnhancement.ToJson() + "|" + resourceModDraft + "|" + keyEnhancementUninstall; } }
-
         bool HasBindingHistory
         { get { return bindingHistory.Any(saved => saved.Session == Session); } }
 
         bool MatchesBindingEdit(BindingCheckpoint saved)
-        { return saved.Session == Session && saved.Signature == BindingEditSignature && Session.MatchesDraft(saved.Draft); }
+        { return saved.Session == Session && saved.Resource == resourceModDraft && saved.Uninstall == keyEnhancementUninstall
+            && Session.MatchesDraft(saved.Draft) && keyEnhancement.ContentEquals(saved.Configuration); }
 
         void RememberBindingEdit()
         {
             if (Session == null || restoringEdit || IsApplying) return;
             InvalidateBindingSnapshots();
-            string signature = BindingEditSignature;
             if (bindingHistory.Count > 0 && MatchesBindingEdit(bindingHistory.Peek())) return;
             bindingHistory.Push(new BindingCheckpoint { Session = Session, Draft = Session.CaptureDraft(), Configuration = keyEnhancement.Clone(),
-                Resource = resourceModDraft, Uninstall = keyEnhancementUninstall, Signature = signature });
+                Resource = resourceModDraft, Uninstall = keyEnhancementUninstall });
         }
 
         void DiscardUnchangedBindingEdit()

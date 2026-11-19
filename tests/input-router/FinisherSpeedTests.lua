@@ -164,4 +164,54 @@ instance.bIsActive=false
 cost:update()
 check(task.rate==1.25 and otherTask.rate==1.25,"native branch completion restores both original rates")
 cost:reset()
+for _,settings in ipairs({{startup_speed=2,attack_speed=3,recovery_speed=4},{attack_speed=3},{recovery_speed=4}}) do
+    local yanyue
+    for _,candidate in pairs(config.targets) do
+        if candidate.move_id=="move:GA_Hun_YanYueDao_C.CombatArt.NormalEnd" then yanyue=candidate end
+    end
+    check(yanyue and not yanyue.phase_window,"Yan Yue uses its class timeline rather than an explicit phase recipe")
+    instance.class=yanyue.ability_class
+    component.ActivatableAbilities.Items[1].Ability.class=instance.class
+    branchTimelines={Main=otherTimeline,NormalEnd=timeline}
+    instance.bIsActive=false;instance.task=task
+    cost=Costs.new(backend)
+    check(cost:activate(yanyue,false,function()
+        instance.bIsActive=true
+        hooks[play].pre(parameter(instance),parameter(timeline),parameter(1.25))
+        return true
+    end,settings),"the original Yan Yue activation arms each independently selected phase setting")
+    check(cost.instances[1].native_windows~=nil,"class-specific timeline windows are attached during real activation")
+    update(.5,"Start",1.25*(settings.startup_speed or 1),"Yan Yue startup is independent")
+    update(1.5,"Start",1.25*(settings.attack_speed or 1),"Yan Yue attack is independent of stale native phase tags")
+    update(2.2,"Combo",1.25*(settings.recovery_speed or 1),"Yan Yue recovery starts after the final attack")
+    instance.bIsActive=false;cost:update()
+    check(task.rate==1.25 and not next(cost.instances),"Yan Yue completion restores the fractional baseline and drops settings")
+    cost:reset()
+end
+do
+    local yanyue
+    for _,candidate in pairs(config.targets) do
+        if candidate.move_id=="move:GA_Hun_YanYueDao_C.CombatArt.NormalEnd" then yanyue=candidate end
+    end
+    instance.bIsActive=false;instance.task=task
+    cost=Costs.new(backend)
+    local originalInvoke=backend.invoke
+    function backend:invoke(value,path,argument)
+        if path:find(":Move Cancel Ability",1,true) then value.bIsActive=false; return end
+        return originalInvoke(self,value,path,argument)
+    end
+    check(Costs.tuned({recovery_mode="input"}),"recovery-only behavior creates an activation policy")
+    check(cost:activate(yanyue,false,function() instance.bIsActive=true;return true end,
+        {recovery_mode="input",recovery_delay=.3,recovery_blend=.2}),"natural recovery arms without changing playback rates")
+    local state=cost.instances[1]
+    check(state.recovery_mode=="input" and state.recovery_delay==.3 and state.recovery_blend==.2
+        and state.native_windows and not cost.speed_enabled,"recovery-only activation needs no playback hooks")
+    task.CurrentTime=2.5;cost:recover(true)
+    check(instance.bIsActive,"recovery-only activation retains required events and the configured delay")
+    task.CurrentTime=3;cost:recover(false)
+    check(instance.bIsActive,"natural recovery remains untouched while no input requests it")
+    cost:recover(true)
+    check(not instance.bIsActive and not next(cost.instances),"a follow-up input normally completes the tuned activation")
+    backend.invoke=originalInvoke;cost:reset()
+end
 print("FinisherSpeedTests PASS "..checks)

@@ -24,7 +24,7 @@ class BindingIdentityUiTests
     }
     static string Assignment(UnifiedActionChoiceDialog dialog, string id)
     {
-        var list = Field<ListBox>(dialog, "functions");
+        var list = Field<BindingFunctionList>(dialog, "functions");
         var function = list.Items.Cast<BindingFunction>().Single(item => item.Id == id);
         list.ClearSelected(); list.SelectedItem = function; Application.DoEvents();
         return Field<TextBox>(dialog, "selectionDetails").Text;
@@ -88,7 +88,7 @@ class BindingIdentityUiTests
                 string details = Assignment(picker, Ability);
                 Check(details.Contains("0.5 s") && details.Contains(I18n.Str("unified.inactive")) && details.Contains("Left Ctrl"), "Disabled chord/trigger details were lost");
                 picker.Size = picker.MinimumSize; Application.DoEvents();
-                Check(Field<ListBox>(picker, "functions").Height >= Field<ListBox>(picker, "functions").ItemHeight,
+                Check(Field<BindingFunctionList>(picker, "functions").Height >= Field<BindingFunctionList>(picker, "functions").ItemHeight,
                     "Minimum size hides the function list");
                 Check(picker.ClientRectangle.Contains(picker.RectangleToClient(Field<TextBox>(picker, "selectionDetails").RectangleToScreen(Field<TextBox>(picker, "selectionDetails").ClientRectangle))), "Selection details overflow the dialog");
                 Capture(picker, "minimum-picker.png");
@@ -119,7 +119,7 @@ class BindingIdentityUiTests
             foreach (string query in new[] { "偃月刀", "妙手飞刀", "探花步", "凝气于刃" })
             {
                 Search(picker, query);
-                var list = Field<ListBox>(picker, "functions");
+                var list = Field<BindingFunctionList>(picker, "functions");
                 Check(list.Items.Count > 1, "Move-name search lost the distinct entries for " + query);
                 list.SelectedIndex = 0; Application.DoEvents();
                 var selected = (BindingFunction)list.SelectedItem;
@@ -141,13 +141,15 @@ class BindingIdentityUiTests
             type.GetMethod("Render", new[] { typeof(EditorSession), typeof(bool), typeof(int) }).Invoke(view, new object[] { session, false, -1 });
             Application.DoEvents();
             var rows = Field<IList>(view, "actionRows").Cast<object>().ToArray();
-            Check(rows.Length == 2, "Key view merged the weapon input and ability");
+            Check(rows.Length == 2, "Key view merged the weapon input and ability: " + Field<string>(view, "selectedKey") + " / "
+                + string.Join(", ", rows.Select(row => Field<BindingEntry>(row, "Entry").FunctionId)));
             var buttons = rows.Select(row => Field<Control>(row, "Edit")).ToArray();
             Check(buttons.Select(button => button.Text).OrderBy(text => text).SequenceEqual(new[] { "收起武器", "收/拔武器" }.OrderBy(text => text)),
                 "Bound rows lost the weapon input and ability names");
             var identities = buttons.Select(button => Field<string>(button, "IdentityText")).ToArray();
-            Check(identities.Any(text => text.Contains("输入动作") && text.Contains("IA_ChangeArmed"))
-                && identities.Any(text => text.Contains("技能") && text.Contains("Ability.UpperBody.Hun.ChangeArmed")), "Bound key rows lack distinguishing identities");
+            Check(identities.Any(text => text.Contains("输入动作")) && identities.Any(text => text.Contains("技能"))
+                && rows.Any(row => Field<string>(row, "Details").Contains("IA_ChangeArmed"))
+                && rows.Any(row => Field<string>(row, "Details").Contains("Ability.UpperBody.Hun.ChangeArmed")), "Bound key rows lack distinguishing identities");
             Check(buttons.All(button => Field<string>(button, "DetailText").Contains("B")), "Binding input details were replaced by identities");
             Capture(host, "bound-key.png");
         }

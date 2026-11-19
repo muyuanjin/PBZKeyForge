@@ -10,6 +10,7 @@ local interfaceAddress,interfaceAddressCalls
 local emptyClass,emptyClassCalls={IsValid=function() return false end},0
 local nativeHold,nativeEffect,nativeRemoval
 local inputWatch,inputQuery,inputReset,inputBlocked=nil,nil,0,0
+local inputEvaluation,inputResult=nil,0
 local longCapture,longRemove,longRestore,longDiscard
 local scriptFunction,payloadMultiplier,multiplierReads=nil,1,0
 local function check(value,message) assert(value,message);checks=checks+1 end
@@ -75,6 +76,7 @@ end
 local enabled,prepared
 local chargeRates,chargeTicks,chargeLoads={},{},0
 package.loadlib=function(_,name)
+    if name=="pbz_input_active" then return function(...) inputEvaluation={...};return 1,inputResult end end
     if name=="pbz_input_watch_trigger" then return function(...) inputWatch={...};return 1 end end
     if name=="pbz_input_trigger_state" then return function(...) inputQuery={...};return 2,1,inputBlocked end end
     if name=="pbz_input_reset_triggers" then return function() inputReset=inputReset+1;return 1 end end
@@ -166,6 +168,23 @@ check(select(3,context:input_trigger_state(object("NativeTrigger",89),object("Pl
     "native blocking one becomes true")
 context:start_hold_input(object("Subsystem",76),object("Action",77))
 check(table.concat(nativeHold,",")=="76,70,71,72,77","held input passes native objects without converting the opaque value in Lua")
+local movementBackend={controller={PlayerInput=object("PlayerInput",94)},pawn=object("Pawn",95),
+    object=function(_,path)
+        local ids={["EnhancedInputLibrary:MakeInputActionValueOfType"]=71,["InputModifier:ModifyRaw"]=96,
+            ["InputTrigger:UpdateState"]=90,["EnhancedInputLibrary:Conv_InputActionValueToAxis3D"]=97}
+        return object(path,assert(ids[path:gsub("^/Script/EnhancedInput%.","")]))
+    end,library=function(_,name) return object(name,name=="EnhancedInput.EnhancedInputLibrary" and 70 or 92) end,
+    invoke=function(_,_,path,pawn)
+        check(path=="/Script/Engine.GameplayStatics:GetWorldDeltaSeconds" and pawn:GetAddress()==95,"input evaluation uses local world delta")
+        return .125
+    end}
+local movement={recovery_pipeline={value_type=2,modifiers={object("MappingModifier",100)},triggers={object("MappingTrigger",101)},
+    action_modifiers={object("ActionModifier",102)},action_triggers={object("ActionTrigger",103)}}}
+check(not context:input_active(movementBackend,movement,{x=.05,y=-.1,z=0}),"native zero result rejects drift")
+check(table.concat(inputEvaluation,",")=="94,70,71,96,90,97,2,0.125,0.05,-0.1,0,1,100,1,101,1,102,1,103",
+    "native evaluation receives raw signed vector and both ordered pipeline layers")
+inputResult=1
+check(context:input_active(movementBackend,movement,{x=.8}),"native effective input requests recovery")
 local handle=context:apply_effect_self(object("ASC",78),object("EffectClass",79),2.5)
 check(handle==123 and table.concat(nativeEffect,",")=="78,73,74,79,2.5","effect creation preserves its native context and returns the exact handle id")
 check(not context:remove_effect(object("ASC",78),handle) and table.concat(nativeRemoval,",")=="78,75,123",

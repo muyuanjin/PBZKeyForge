@@ -237,13 +237,14 @@ namespace PBZKeyForge
             DrawMode = DrawMode.OwnerDrawFixed;
             FlatStyle = FlatStyle.Flat;
             BackColor = EditorTheme.Floating; ForeColor = EditorTheme.Ink;
-            ItemHeight = 24;
             DropDownHeight = 300;
         }
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
-            using (var g = CreateGraphics()) ItemHeight = Math.Max(Font.Height + (int)(6 * g.DpiY / 96f), (int)(26 * g.DpiY / 96f));
+            // ItemHeight creates the native handle on .NET Framework; set it only
+            // after style, items, font and parent have been configured.
+            ItemHeight = Math.Max(Font.Height + 6 * DeviceDpi / 96, 26 * DeviceDpi / 96);
             AlignEdit();
         }
         protected override void OnResize(EventArgs e) { base.OnResize(e); AlignEdit(); }

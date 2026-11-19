@@ -24,7 +24,8 @@ namespace PBZKeyForge
         { get { return ResourceModPending || keyEnhancementUninstall || keyEnhancement.Enabled != keyEnhancementBaseline.Enabled || keyEnhancementRepair; } }
         bool LiveBindingPending
         {
-            get { return keyEnhancement.DeploymentJson(keyEnhancementBaseline.Enabled) != keyEnhancementBaseline.DeploymentJson(); }
+            get { return keyEnhancement.Enabled == keyEnhancementBaseline.Enabled ? EnhancementDeploymentChanged
+                : keyEnhancement.DeploymentJson(keyEnhancementBaseline.Enabled) != keyEnhancementBaseline.DeploymentJson(); }
         }
 
         internal BindingApplicationState BindingApplication()
@@ -91,7 +92,6 @@ namespace PBZKeyForge
                     try { saved.Configuration = BindingLivePlan.Create(previous, saved.Configuration, family); }
                     catch (BindingDraftConflictException) { continue; }
                     previous.AcceptLiveDraft(family); saved.Draft = previous.CaptureDraft();
-                    saved.Signature = previous.DraftSignature + "\n" + saved.Configuration.ToJson() + "|" + saved.Resource + "|" + saved.Uninstall;
                 }
             }
         }

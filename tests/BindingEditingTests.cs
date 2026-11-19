@@ -179,7 +179,8 @@ class BindingEditingTests
             form.RenderSession(); var view = Field<Control>(form, "keyBindings"); view.GetType().GetField("selectedKey", Hidden).SetValue(view, "J"); Call(view, "RenderSelectedKey");
             var rows = Field<System.Collections.IEnumerable>(view, "actionRows").Cast<object>().ToArray();
             Check(rows.Length == 2, "Two rules were merged into one removable key row"); Shot(form, "individual-key-bindings");
-            var target = rows.Single(row => Field<BindingEntry>(row, "Entry").Trigger == "tap"); Field<Button>(target, "Operation").PerformClick();
+            var target = rows.Single(row => Field<BindingEntry>(row, "Entry").Trigger == "tap");
+            Field<Button>(target, "Edit").PerformClick(); Field<Button>(target, "Operation").PerformClick();
             Check(config.Rules.Count == 1 && config.Rules.Single().Trigger == "hold", "Unbinding tap deleted the chord rule");
             ws.SetEnabled(ws.Entries("IA_Jump").Single(e => !e.IsNative), false); form.RenderSession(); Call(view, "RenderSelectedKey");
             rows = Field<System.Collections.IEnumerable>(view, "actionRows").Cast<object>().ToArray();

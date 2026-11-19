@@ -216,7 +216,7 @@ class GameMoveNameTests
             {
                 dialog.Show(); Application.DoEvents();
                 Field<TextBox>(dialog, "search").Text = "千目凝视"; Call(dialog, "FlushSearch"); Application.DoEvents();
-                var list = Field<ListBox>(dialog, "functions");
+                var list = Field<BindingFunctionList>(dialog, "functions");
                 list.SelectedIndex = Enumerable.Range(0, list.Items.Count).First(index => ((BindingFunction)list.Items[index]).Id == laser);
                 Application.DoEvents();
                 string details = Field<TextBox>(dialog, "selectionDetails").Text;
@@ -232,7 +232,7 @@ class GameMoveNameTests
             {
                 dialog.Show(); Application.DoEvents();
                 var searchBox = Field<TextBox>(dialog, "search");
-                var list = Field<ListBox>(dialog, "functions");
+                var list = Field<BindingFunctionList>(dialog, "functions");
                 searchBox.Text = "焰波"; Call(dialog, "FlushSearch"); Application.DoEvents();
                 var visible = list.Items.Cast<BindingFunction>().Where(item => item.Id == chirenMove).ToArray();
                 Check(visible.Length == 1 && visible[0].Label == "炽刃 · 焰波", "The picker still shows shared move names as one ambiguous row.");

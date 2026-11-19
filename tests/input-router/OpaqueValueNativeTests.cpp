@@ -3,6 +3,7 @@
 #include <cassert>
 #include <map>
 #include <iostream>
+#include <cmath>
 
 namespace
 {
@@ -146,6 +147,33 @@ namespace RC::Unreal
             ++restored;
             write(bytes,fn.type,L"ReturnValue",Handle{74,true});
         }
+        else if (fn.kind==8)
+        {
+            write(bytes,fn.type,L"ReturnValue",InputValue{read<double>(bytes,fn.type,L"X"),
+                read<double>(bytes,fn.type,L"Y"),read<double>(bytes,fn.type,L"Z"),read<unsigned char>(bytes,fn.type,L"ValueType")});
+        }
+        else if (fn.kind==9)
+        {
+            check(read<float>(bytes,fn.type,L"DeltaTime")==.125f);
+            auto value=read<InputValue>(bytes,fn.type,L"CurrentValue");
+            double magnitude=std::sqrt(value.x*value.x+value.y*value.y+value.z*value.z);
+            double scale=magnitude>.25 ? (std::min)(1.0,(magnitude-.25)/.75)/magnitude : 0;
+            value.x*=scale;value.y*=scale;value.z*=scale;
+            write(bytes,fn.type,L"ReturnValue",value);
+        }
+        else if (fn.kind==10)
+        {
+            check(read<float>(bytes,fn.type,L"DeltaTime")==.125f);
+            auto value=read<InputValue>(bytes,fn.type,L"ModifiedValue");
+            unsigned char state=value.x*value.x+value.y*value.y+value.z*value.z>=.25 ? 2 : 0;
+            write(bytes,fn.type,L"ReturnValue",state);
+        }
+        else if (fn.kind==12)
+        {
+            auto value=read<InputValue>(bytes,fn.type,L"ActionValue");
+            struct Vector { double x,y,z; };
+            write(bytes,fn.type,L"ReturnValue",Vector{value.x,value.y,value.z});
+        }
     }
 }
 namespace RC::LuaMadeSimple
@@ -177,6 +205,30 @@ int main()
     check(remove(receiver,reinterpret_cast<UFunction*>(&removeFn),73));
     hold(receiver,reinterpret_cast<UObject*>(&library),reinterpret_cast<UFunction*>(&makeInput),reinterpret_cast<UFunction*>(&inject),expectedAction);
     check(raw->copied==1 && calls==5);
+    auto makeMovement=function(8,64);makeMovement.type=makeInput.type;
+    auto modifyMovement=function(9,80);
+    add(modifyMovement.type,L"PlayerInput",0,8);add(modifyMovement.type,L"CurrentValue",8,32,&inputType);
+    add(modifyMovement.type,L"DeltaTime",40,4);add(modifyMovement.type,L"ReturnValue",48,32,&inputType);
+    auto updateMovement=function(10,48);
+    add(updateMovement.type,L"PlayerInput",0,8);add(updateMovement.type,L"ModifiedValue",8,32,&inputType);
+    add(updateMovement.type,L"DeltaTime",40,4);add(updateMovement.type,L"ReturnValue",44,1);
+    auto convertMovement=function(12,56);
+    add(convertMovement.type,L"ActionValue",0,32,&inputType);add(convertMovement.type,L"ReturnValue",32,24);
+    for (auto* fn:{&makeMovement,&modifyMovement,&updateMovement,&convertMovement}) types[fn]=&fn->type;
+    for (bool actionLayer:{false,true})
+    {
+        for (double value:{.05,.25,.3,.8,-.05,-.8})
+        {
+            auto active=inputActive(receiver,reinterpret_cast<UObject*>(&library),reinterpret_cast<UFunction*>(&makeMovement),
+                reinterpret_cast<UFunction*>(&modifyMovement),reinterpret_cast<UFunction*>(&updateMovement),
+                reinterpret_cast<UFunction*>(&convertMovement),2,.125f,value,0,0,
+                actionLayer ? std::vector<UObject*>{} : std::vector<UObject*>{receiver},
+                actionLayer ? std::vector<UObject*>{} : std::vector<UObject*>{receiver},
+                actionLayer ? std::vector<UObject*>{receiver} : std::vector<UObject*>{},
+                actionLayer ? std::vector<UObject*>{receiver} : std::vector<UObject*>{});
+            check(active==(std::abs(value)==.8));
+        }
+    }
     failApply=true;
     try { apply(receiver,reinterpret_cast<UFunction*>(&make),reinterpret_cast<UFunction*>(&applyFn),expectedEffect,2.5f);assert(false); }
     catch (const std::runtime_error&) {}

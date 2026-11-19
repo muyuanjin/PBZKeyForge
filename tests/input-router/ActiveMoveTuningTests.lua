@@ -83,7 +83,10 @@ local function fixture(callbackOnly)
         if path:find(":GetDamageSourceActor",1,true) then return value.actor end
         if path:find(":GetDamageSourceAbility",1,true) then return value.ability end
         if path:find(":GetPlayTimelineTask",1,true) then return task end
-        if path:find(":GetTimelineByName",1,true) then return timeline end
+        if path:find(":GetTimelineByName",1,true) then
+            local name=arg:ToString()
+            return (name=="Loop" or name=="CounterAttack") and timeline or nil
+        end
         if path:find(":SetPlayRate",1,true) then task.rate=arg;return end
         check(path==target.entry_point and value==instance,"only the existing active instance receives the entry callback")
         self.scans=self.scans+1
@@ -108,6 +111,11 @@ do
     instance['Action Phase']={TagName=FName("CharacterState.Action.Phase.Start")}
     backend.resource_costs:update()
     check(task.rate==2.5,"active shield startup uses the newly started native timeline")
+    task.CurrentTime=2.15
+    instance['Action Phase']={TagName=FName("CharacterState.Action.Phase.Act")}
+    backend.resource_costs:update()
+    check(task.rate==1.25,"shield attack retains its own native projectile interval")
+    task.CurrentTime=2.25
     instance['Action Phase']={TagName=FName("CharacterState.Action.Phase.Cancel")}
     backend.resource_costs:update()
     check(task.rate==5,"active shield recovery retains the binding's speed")

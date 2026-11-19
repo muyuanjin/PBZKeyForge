@@ -157,7 +157,7 @@ class ExpandedBindingUxTests
         for(int i=0;i<3;i++)s.SetKeyboard("IA_Jump",i,new[]{"J","K","L"}[i]);
         using(var dialog=new UnifiedActionChoiceDialog(w,"J",null))
         {
-            dialog.Show();Application.DoEvents();Search(dialog,"IA_Jump");var list=Field<ListBox>(dialog,"functions");
+            dialog.Show();Application.DoEvents();Search(dialog,"IA_Jump");var list=Field<BindingFunctionList>(dialog,"functions");
             for(int i=0;i<list.Items.Count;i++)if(((BindingFunction)list.Items[i]).Id=="IA_Jump")list.SelectedIndex=i;
             Call(dialog,"AddSelected");Check(dialog.DialogResult==DialogResult.OK && !c.Enabled,"Existing relation required enhancement when native slots were full");
         }

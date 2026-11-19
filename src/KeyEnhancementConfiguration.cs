@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
@@ -36,7 +36,9 @@ namespace PBZKeyForge
         public bool Enabled = true, Consume, BlockOriginalWhenDisabled;
         public bool DefaultTrigger, BypassResources, BypassRestrictions, SuperArmor, Invincible;
         public string[] RestrictionBypasses = { "equipment", "training", "space", "stance", "predecessor", "cooldown" };
-        public double DamageMultiplier = 1, StartupSpeed = 1, RecoverySpeed = 1;
+        public double DamageMultiplier = 1, StartupSpeed = 1, AttackSpeed = 1, RecoverySpeed = 1;
+        public string RecoveryMode = "native";
+        public double RecoveryDelay = .15, RecoveryBlend = .15;
         public List<string> Keys = new List<string>(), ConsumeKeys = new List<string>(), Watch = new List<string>();
         public List<string[]> Steps = new List<string[]>();
         public double Seconds = 0.25, Interval = 0.3, Threshold = 0.5;
@@ -101,7 +103,7 @@ namespace PBZKeyForge
             if (result.Enabled && result.Schemes.Count > 0) result.LoadSelectedScheme();
             return result;
         }
-        public KeyEnhancementConfiguration Clone() { return FromJson(ToJson()); }
+        public KeyEnhancementConfiguration Clone() { StoreSelectedScheme(); return FromJson(Serializer().Serialize(this)); }
         public string ToLua() { return CompileLua(); }
 
         public string CompileLua()
@@ -181,13 +183,29 @@ namespace PBZKeyForge
                 if (rule.Invincible) binding["invincible"] = true;
                 if (!Finite(rule.DamageMultiplier) || rule.DamageMultiplier <= 0 || rule.DamageMultiplier > 100
                     || !Finite(rule.StartupSpeed) || rule.StartupSpeed < .1 || rule.StartupSpeed > 10
+                    || !Finite(rule.AttackSpeed) || rule.AttackSpeed < .1 || rule.AttackSpeed > 10
                     || !Finite(rule.RecoverySpeed) || rule.RecoverySpeed < .1 || rule.RecoverySpeed > 10)
-                    throw Invalid(rule.Id + ": DamageMultiplier > 0 and <= 100; StartupSpeed, RecoverySpeed: 0.1..10");
-                if ((rule.StartupSpeed != 1 || rule.RecoverySpeed != 1)
+                    throw Invalid(rule.Id + ": DamageMultiplier > 0 and <= 100; StartupSpeed, AttackSpeed, RecoverySpeed: 0.1..10");
+                if ((rule.StartupSpeed != 1 || rule.AttackSpeed != 1 || rule.RecoverySpeed != 1)
                     && rule.Outputs.All(output => output.Kind == "move" && !CompleteMoveCatalog.SupportsPhaseSpeed(output.Tag)))
-                    throw Invalid(rule.Id + ": StartupSpeed, RecoverySpeed: 1 (" + string.Join(", ", rule.Outputs.Select(output => output.Tag)) + ")");
+                    throw Invalid(rule.Id + ": StartupSpeed, AttackSpeed, RecoverySpeed: 1 (" + string.Join(", ", rule.Outputs.Select(output => output.Tag)) + ")");
+                if (!new[] { "native", "input", "auto" }.Contains(rule.RecoveryMode)
+                    || !Finite(rule.RecoveryDelay) || rule.RecoveryDelay < 0 || rule.RecoveryDelay > 5
+                    || !Finite(rule.RecoveryBlend) || rule.RecoveryBlend < .05 || rule.RecoveryBlend > 1)
+                    throw Invalid(rule.Id + ": RecoveryMode: native/input/auto; RecoveryDelay: 0..5; RecoveryBlend: 0.05..1");
+                if (rule.RecoveryMode != "native")
+                {
+                    if (rule.Outputs.All(output => output.Kind == "move" && !CompleteMoveCatalog.SupportsAttackSpeed(output.Tag)))
+                        throw Invalid(rule.Id + ": RecoveryMode: native");
+                    binding["recovery_mode"] = rule.RecoveryMode;
+                    binding["recovery_delay"] = rule.RecoveryDelay;
+                    binding["recovery_blend"] = rule.RecoveryBlend;
+                }
                 if (rule.DamageMultiplier != 1) binding["damage_multiplier"] = rule.DamageMultiplier;
+                if (rule.AttackSpeed != 1 && rule.Outputs.All(output => output.Kind == "move" && !CompleteMoveCatalog.SupportsAttackSpeed(output.Tag)))
+                    throw Invalid(rule.Id + ": AttackSpeed: 1 (" + string.Join(", ", rule.Outputs.Select(output => output.Tag)) + ")");
                 if (rule.StartupSpeed != 1) binding["startup_speed"] = rule.StartupSpeed;
+                if (rule.AttackSpeed != 1) binding["attack_speed"] = rule.AttackSpeed;
                 if (rule.RecoverySpeed != 1) binding["recovery_speed"] = rule.RecoverySpeed;
                 binding["axis_direction"] = rule.AxisDirection;
                 if (!string.IsNullOrWhiteSpace(rule.Axis)) binding["axis"] = rule.Axis;
@@ -228,7 +246,7 @@ namespace PBZKeyForge
                 {"actions", KeyEnhancementCatalog.ForMapping(item.FunctionId).Select(target => target.Path).ToArray()}
             }).ToArray();
             config["native_actions"] = KeyEnhancementInputPlan.Actions.Select(action => action.path).ToArray();
-            if (Rules.Any(rule => rule.Enabled && (rule.BypassResources || rule.SuperArmor || rule.Invincible || rule.DamageMultiplier != 1 || rule.StartupSpeed != 1 || rule.RecoverySpeed != 1))) config["resource_inputs"] = ResourceCostCatalog.InputTags;
+            if (Rules.Any(rule => rule.Enabled && (rule.BypassResources || rule.SuperArmor || rule.Invincible || rule.DamageMultiplier != 1 || rule.StartupSpeed != 1 || rule.AttackSpeed != 1 || rule.RecoverySpeed != 1 || rule.RecoveryMode != "native"))) config["resource_inputs"] = ResourceCostCatalog.InputTags;
             config["unified_native"] = true;
             return "local config = " + Lua(config) + "\n" + (CustomLua ?? "") + "\nreturn config\n";
         }
