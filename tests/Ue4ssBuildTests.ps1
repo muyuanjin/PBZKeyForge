@@ -18,14 +18,20 @@ if (-not (Test-Path -LiteralPath $taskCached)) { throw 'Build once to populate t
 $taskCache = Join-Path $taskOutput 'cache'
 New-Item -ItemType Directory -Path $taskCache | Out-Null
 Copy-Item -LiteralPath $taskCached -Destination (Join-Path $taskCache $taskCacheName)
-$global:pbzUe4ssBuildTestState = @{ ApiCalls = 0; Downloads = 0; Latest = $null }
+$global:pbzUe4ssBuildTestState = @{ ApiCalls = 0; Downloads = 0; Latest = $null; Responses = @{} }
 function Invoke-RestMethod {
     $global:pbzUe4ssBuildTestState.ApiCalls++
     if ($null -eq $global:pbzUe4ssBuildTestState.Latest) { throw 'Network access is disabled in this test.' }
     return $global:pbzUe4ssBuildTestState.Latest
 }
 function Invoke-WebRequest {
+    param([switch]$UseBasicParsing, [string]$Uri, [string]$OutFile, [int]$TimeoutSec)
     $global:pbzUe4ssBuildTestState.Downloads++
+    $taskResponse = $global:pbzUe4ssBuildTestState.Responses[$Uri]
+    if ($taskResponse) {
+        Copy-Item -LiteralPath $taskResponse -Destination $OutFile
+        return
+    }
     throw 'Network access is disabled in this test.'
 }
 function Assert([bool]$Condition, [string]$Message) { if (-not $Condition) { throw $Message } }
@@ -39,11 +45,17 @@ Assert ([IO.File]::ReadAllText($taskConfig) -eq $taskBefore) 'An ordinary build 
 $taskBrokenCache = Join-Path $taskOutput 'broken-cache'
 New-Item -ItemType Directory -Path $taskBrokenCache | Out-Null
 $taskBroken = Join-Path $taskBrokenCache $taskCacheName
-[IO.File]::WriteAllText($taskBroken, 'not a ZIP')
+$taskDifferent = Join-Path $taskOutput 'different.zip'
+Copy-Item -LiteralPath $taskCached -Destination $taskDifferent
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$taskZip = [IO.Compression.ZipFile]::Open($taskDifferent, [IO.Compression.ZipArchiveMode]::Update)
+try { $null = $taskZip.CreateEntry('extra.txt') }
+finally { $taskZip.Dispose() }
+Copy-Item -LiteralPath $taskDifferent -Destination $taskBroken
 $taskRejected = $false
 try { & "$taskSandbox\download-ue4ss.ps1" -OutputDirectory "$taskOutput\broken" -CacheDirectory $taskBrokenCache }
 catch { $taskRejected = $_.Exception.Message.Contains('Unable to download pinned') }
-Assert ($taskRejected -and -not (Test-Path -LiteralPath $taskBroken)) 'A damaged cache was accepted or not discarded.'
+Assert ($taskRejected -and -not (Test-Path -LiteralPath $taskBroken)) 'A ZIP with an unexpected digest was accepted from the cache.'
 
 # An unwritable output must not discard a valid cached archive.
 function Copy-Item { throw 'Fixture output is read-only.' }
@@ -67,20 +79,25 @@ Assert (-not (Test-Path "$taskOutput\missing\ue4ss-release.json")) 'A failed dow
 # Explicit refresh queries the API and updates the pin only after obtaining a valid ZIP.
 $global:pbzUe4ssBuildTestState.Latest = @([pscustomobject]@{
     draft = $false; prerelease = $false; published_at = '2099-01-01T00:00:00Z'; tag_name = 'test-new'; html_url = 'https://example.invalid/test-new'
-    assets = @([pscustomobject]@{ id = '42'; updated_at = '2099-01-01T00:00:00Z'; name = 'phantombladezero_ue4ss_test-new.zip'; browser_download_url = 'https://example.invalid/test-new.zip' })
+    assets = @([pscustomobject]@{ id = '42'; updated_at = '2099-01-01T00:00:00Z'; name = 'phantombladezero_ue4ss_test-new.zip'; browser_download_url = 'https://example.invalid/test-new.zip'; digest = $taskPinned.Digest })
 }, [pscustomobject]@{ draft = $true; prerelease = $false; published_at = '2100-01-01'; assets = @() })
+$taskDownload = $global:pbzUe4ssBuildTestState.Latest[0].assets[0].browser_download_url
+$global:pbzUe4ssBuildTestState.Responses[$taskDownload] = $taskDifferent
 $taskRejected = $false
 try { & "$taskSandbox\download-ue4ss.ps1" -OutputDirectory "$taskOutput\refresh-failure" -CacheDirectory $taskCache -UpdatePinnedRelease }
 catch { $taskRejected = $_.Exception.Message.Contains('Unable to download pinned') }
 Assert $taskRejected 'A failed refresh was accepted.'
 Assert ([IO.File]::ReadAllText($taskConfig) -eq $taskBefore) 'A failed refresh changed the pin.'
-Copy-Item -LiteralPath $taskCached -Destination (Join-Path $taskCache "42-$(([DateTimeOffset]'2099-01-01T00:00:00Z').UtcTicks).zip")
+$taskMirror = $taskSources.DownloadPrefixes[1] + $taskDownload
+$global:pbzUe4ssBuildTestState.Responses[$taskMirror] = $taskCached
 & "$taskSandbox\download-ue4ss.ps1" -OutputDirectory "$taskOutput\refresh" -CacheDirectory $taskCache -UpdatePinnedRelease
 $taskUpdated = Get-Content -LiteralPath $taskConfig -Raw | ConvertFrom-Json
 Assert ($taskUpdated.Bundled.Version -eq 'test-new' -and $taskUpdated.Bundled.AssetId -eq '42') 'Explicit refresh did not update the pin.'
+Assert ($taskUpdated.Bundled.Digest -eq $taskPinned.Digest) 'Explicit refresh did not retain the GitHub digest.'
+Assert ((Get-FileHash -LiteralPath "$taskOutput\refresh\ue4ss-download.zip").Hash -eq $taskPinned.Digest.Substring(7)) 'Refresh selected the wrong download.'
 Assert ($taskUpdated.Game.ReviewedUe4ssAssetId -eq $taskSources.Game.ReviewedUe4ssAssetId -and $taskUpdated.Game.ReviewedUe4ssUpdated -eq $taskSources.Game.ReviewedUe4ssUpdated) 'Download alone marked the candidate as reviewed.'
-Assert ($taskUpdated.Api.Count -eq $taskSources.Api.Count) 'Refresh lost runtime update sources.'
+Assert ($taskUpdated.Api -eq $taskSources.Api) 'Refresh changed the release API.'
 $taskCalls = $global:pbzUe4ssBuildTestState.ApiCalls + $global:pbzUe4ssBuildTestState.Downloads
 & "$taskSandbox\download-ue4ss.ps1" -OutputDirectory "$taskOutput\updated-offline" -CacheDirectory $taskCache
 Assert (($global:pbzUe4ssBuildTestState.ApiCalls + $global:pbzUe4ssBuildTestState.Downloads) -eq $taskCalls) 'A refreshed pin could not build offline.'
-Write-Host 'Ue4ssBuildTests PASS: pinned cache, damaged cache, output write failure, cache miss, failed refresh, explicit refresh, offline rebuild; no network used.'
+Write-Host 'Ue4ssBuildTests PASS: pinned cache, wrong digest, output write failure, cache miss, failed refresh, verified mirror fallback, offline rebuild; no network used.'

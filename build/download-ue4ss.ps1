@@ -13,6 +13,9 @@ if ($UpdatePinnedRelease) {
 if (-not $taskMetadata.Version -or -not $taskMetadata.AssetId -or -not $taskMetadata.Download -or -not $taskMetadata.Updated) {
     throw 'No pinned UE4SS release is configured in build/ue4ss-sources.json.'
 }
+if ($taskMetadata.Digest -notmatch '^sha256:[0-9a-f]{64}$') {
+    throw 'The configured UE4SS release is missing a GitHub SHA-256 digest.'
+}
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
 New-Item -ItemType Directory -Path $CacheDirectory -Force | Out-Null
 $taskArchive = Join-Path $OutputDirectory 'ue4ss-download.zip'
@@ -20,6 +23,9 @@ $taskCache = Join-Path $CacheDirectory ("$($taskMetadata.AssetId)-$(([DateTimeOf
 $taskTemporary = "$taskArchive.$([Guid]::NewGuid().ToString('N')).download"
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 function Assert-Ue4ssArchive([string]$Path) {
+    if ('sha256:' + (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash -ne $taskMetadata.Digest) {
+        throw [IO.InvalidDataException]::new('The UE4SS archive does not match the GitHub release digest.')
+    }
     $taskZip = [IO.Compression.ZipFile]::OpenRead($Path)
     try {
         $taskLibrary = @($taskZip.Entries | Where-Object { $_.FullName.Replace('\', '/') -match '(^|/)ue4ss/UE4SS.dll$' })
@@ -57,7 +63,7 @@ try {
         if ($taskDownloaded) { break }
     }
     if (-not $taskDownloaded) { throw "Unable to download pinned Kintaro PBZ UE4SS $($taskMetadata.Version). Restore its ZIP to $taskCache or retry with network access." }
-    Copy-Item -LiteralPath $taskTemporary -Destination $taskCache -Force
+    if (-not $taskCacheValid) { Copy-Item -LiteralPath $taskTemporary -Destination $taskCache -Force }
     Move-Item -LiteralPath $taskTemporary -Destination $taskArchive -Force
     $taskUtf8 = New-Object Text.UTF8Encoding($false)
     [IO.File]::WriteAllText((Join-Path $OutputDirectory 'ue4ss-release.json'), ($taskMetadata | ConvertTo-Json), $taskUtf8)

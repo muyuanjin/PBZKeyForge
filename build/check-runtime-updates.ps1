@@ -61,12 +61,12 @@ if (Test-Path -LiteralPath $CacheFile) {
 $taskUseCache = $false
 if (-not $Force -and -not $Release -and $taskCached) {
     try {
-        $taskAge = [DateTimeOffset]::UtcNow - [DateTimeOffset]::Parse($taskCached.CheckedAt)
+        $taskAge = [DateTimeOffset]::UtcNow - [DateTimeOffset]$taskCached.CheckedAt
         $taskUseCache = $taskAge.TotalHours -ge 0 -and $taskAge.TotalHours -lt 24 `
             -and $taskCached.SteamApi -eq $taskSources.Game.Api `
-            -and ($taskCached.Ue4ssApi -join "`n") -eq ($taskSources.Api -join "`n") `
+            -and $taskSources.Api -eq $taskCached.Ue4ssApi `
             -and $taskCached.InstalledText -eq $taskInstalledText `
-            -and $null -ne $taskCached.Ue4ss.Metadata -and -not [string]::IsNullOrEmpty($taskCached.SteamBuildId)
+            -and $taskCached.Ue4ss.Metadata.Digest -match '^sha256:[0-9a-f]{64}$' -and -not [string]::IsNullOrEmpty($taskCached.SteamBuildId)
     }
     catch { $taskUseCache = $false }
 }
@@ -77,7 +77,7 @@ if ($taskUseCache) {
 else {
     $taskObservation = [pscustomobject]@{
         CheckedAt = [DateTimeOffset]::UtcNow.ToString('o')
-        Ue4ssApi = @($taskSources.Api); SteamApi = $taskSources.Game.Api
+        Ue4ssApi = $taskSources.Api; SteamApi = $taskSources.Game.Api
         InstalledText = $taskInstalledText; Ue4ss = $null; SteamBuildId = $null
     }
     try { $taskObservation.Ue4ss = Get-PbzUe4ssRelease $taskSources }
@@ -100,11 +100,14 @@ else {
 
 $taskReasons = @()
 $taskLatest = $taskObservation.Ue4ss.Metadata
+$taskBundledUpdated = $taskSources.Bundled.Updated -as [DateTimeOffset]
 if ($taskLatest -and ($taskLatest.Version -ne $taskSources.Bundled.Version `
     -or $taskLatest.AssetId -ne $taskSources.Bundled.AssetId `
-    -or $taskLatest.Updated -ne $taskSources.Bundled.Updated)) { $taskReasons += 'ue4ss_asset_changed' }
+    -or ($taskLatest.Updated -as [DateTimeOffset]) -ne $taskBundledUpdated `
+    -or $taskLatest.Digest -ne $taskSources.Bundled.Digest)) { $taskReasons += 'ue4ss_asset_changed' }
 if ($taskSources.Bundled.AssetId -ne $taskSources.Game.ReviewedUe4ssAssetId `
-    -or $taskSources.Bundled.Updated -ne $taskSources.Game.ReviewedUe4ssUpdated) { $taskReasons += 'ue4ss_review_pending' }
+    -or $taskBundledUpdated -ne ($taskSources.Game.ReviewedUe4ssUpdated -as [DateTimeOffset]) `
+    -or $taskSources.Bundled.Digest -ne $taskSources.Game.ReviewedUe4ssDigest) { $taskReasons += 'ue4ss_review_pending' }
 if ($taskObservation.SteamBuildId -and $taskObservation.SteamBuildId -ne $taskSources.Game.ReviewedSteamBuildId) {
     $taskReasons += 'steam_public_build_changed'
 }
@@ -117,7 +120,7 @@ if ($taskReasons.Count) {
     $taskNext += 'Read Ue4ss.ReleaseNotes and the upstream release page; investigate compatibility with the changed game build.'
     $taskNext += 'Download the candidate with build/download-ue4ss.ps1 -OutputDirectory dist -UpdatePinnedRelease; run prerequisite, installation, coexistence and update tests.'
     $taskNext += 'Verify game startup, UE4SS loading and physical input when the change affects signatures/hooks; installation tests alone do not establish game compatibility.'
-    $taskNext += 'Document the evidence in docs/game-version-compatibility.md; update Game.ReviewedSteamBuildId and ReviewedUe4ssAssetId/ReviewedUe4ssUpdated only after the corresponding review, then rerun this check with -Release.'
+    $taskNext += 'Document the evidence in docs/game-version-compatibility.md; update Game.ReviewedSteamBuildId and the reviewed UE4SS asset ID, update time, and digest only after the corresponding review, then rerun this check with -Release.'
 }
 if ($taskErrors.Count) { $taskNext += 'Retry with -Force when network access is available. Continue local development with the pin; do not publish with an incomplete update check.' }
 $taskReport = [pscustomobject][ordered]@{
@@ -125,7 +128,8 @@ $taskReport = [pscustomobject][ordered]@{
     NeedsReview = $taskReasons.Count -gt 0; CanRelease = $taskReasons.Count -eq 0 -and $taskErrors.Count -eq 0
     Reasons = @($taskReasons); Errors = @($taskErrors)
     Ue4ss = @{ Bundled = $taskSources.Bundled; Latest = $taskLatest; ReleaseNotes = $taskObservation.Ue4ss.Notes
-        ReviewedAssetId = $taskSources.Game.ReviewedUe4ssAssetId; ReviewedUpdated = $taskSources.Game.ReviewedUe4ssUpdated }
+        ReviewedAssetId = $taskSources.Game.ReviewedUe4ssAssetId; ReviewedUpdated = $taskSources.Game.ReviewedUe4ssUpdated
+        ReviewedDigest = $taskSources.Game.ReviewedUe4ssDigest }
     Game = @{ ReviewedSteamBuildId = $taskSources.Game.ReviewedSteamBuildId; LatestSteamBuildId = $taskObservation.SteamBuildId; Installed = @($taskInstalled); Source = $taskSources.Game.Api }
     NextActions = @($taskNext)
 }

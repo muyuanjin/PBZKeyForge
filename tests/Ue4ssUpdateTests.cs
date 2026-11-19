@@ -111,7 +111,24 @@ public static class Ue4ssUpdateTests
             Check(File.ReadAllBytes(Path.Combine(runtime, @"ue4ss\UE4SS.dll")).SequenceEqual(package["ue4ss/UE4SS.dll"]) && File.Exists(userMod), "Uninstall removed an explicitly updated foreign runtime.");
 
             string api = "[{\"draft\":false,\"prerelease\":true,\"published_at\":\"2100\",\"assets\":[]},{\"draft\":false,\"prerelease\":false,\"published_at\":\"2099\",\"tag_name\":\"new\",\"html_url\":\"https://github.com/KintaroModding/ue4ss/releases/tag/new\",\"assets\":[{\"id\":42,\"updated_at\":\"2099\",\"name\":\"phantombladezero_ue4ss_new.zip\",\"browser_download_url\":\"https://github.com/KintaroModding/ue4ss/releases/download/new/phantombladezero_ue4ss_new.zip\"}]}]";
-            Check(Ue4ssRelease.ParseLatest(api).Version == "new", "Release discovery did not select the stable PBZ asset.");
+            string digest = Ue4ssRelease.Bundled.Digest;
+            Reject(() => Ue4ssRelease.ParseLatest(api), "Release discovery accepted a missing digest.");
+            api = api.Replace("\"id\":42", "\"id\":42,\"digest\":\"" + digest + "\"");
+            var candidate = Ue4ssRelease.ParseLatest(api);
+            Check(candidate.Version == "new" && candidate.Digest == digest, "Release discovery did not retain the stable asset and its digest.");
+            candidate.AssetId = Guid.NewGuid().ToString("N");
+            string candidateCache = Path.Combine(Ue4ssRelease.CacheDirectory, candidate.AssetId + "-" + candidate.Updated + ".zip");
+            Directory.CreateDirectory(Ue4ssRelease.CacheDirectory);
+            try
+            {
+                File.Copy(archive, candidateCache);
+                var stopBeforeDownload = new InvalidOperationException("Fixture stopped before making a network request.");
+                bool rejected = false;
+                try { candidate.DownloadPackage(route => { throw stopBeforeDownload; }); }
+                catch (InvalidOperationException ex) { if (ex != stopBeforeDownload) throw; rejected = true; }
+                Check(rejected && !File.Exists(candidateCache), "A valid ZIP with the wrong digest was reused from the cache.");
+            }
+            finally { File.Delete(candidateCache); }
             if (args.Contains("--network"))
             {
                 var latest = Ue4ssRelease.CheckLatest();

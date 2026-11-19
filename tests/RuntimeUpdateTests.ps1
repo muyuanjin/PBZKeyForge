@@ -9,7 +9,7 @@ $taskSandbox = Join-Path $taskOutput 'build'
 Copy-Item "$taskRoot\build\check-runtime-updates.ps1", "$taskRoot\build\ue4ss-release.ps1", "$taskRoot\build\ue4ss-sources.json" $taskSandbox
 $taskConfig = Join-Path $taskSandbox 'ue4ss-sources.json'
 $taskSources = Get-Content -LiteralPath $taskConfig -Raw -Encoding UTF8 | ConvertFrom-Json
-$taskSources.Api = @('https://github.example.invalid/releases')
+$taskSources.Api = 'https://github.example.invalid/releases'
 $taskSources.Game.Api = 'https://steam.example.invalid/info'
 $taskSources | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $taskConfig -Encoding UTF8
 $taskOriginal = [IO.File]::ReadAllText($taskConfig)
@@ -24,6 +24,7 @@ Set-GameBuild $taskSources.Game.ReviewedSteamBuildId
 $taskAsset = [pscustomobject]@{
     id = $taskSources.Bundled.AssetId; updated_at = $taskSources.Bundled.Updated
     name = $taskSources.Bundled.Asset; browser_download_url = $taskSources.Bundled.Download
+    digest = $taskSources.Bundled.Digest
 }
 $taskStable = [pscustomobject]@{
     draft = $false; prerelease = $false; published_at = $taskSources.Bundled.Published
@@ -64,6 +65,29 @@ $taskReport = Check-Updates
 Assert ($taskReport.CacheUsed -and $global:pbzRuntimeUpdateTest.Calls -eq 2) 'A current observation queried the network again.'
 $taskReport = & "$taskSandbox\check-runtime-updates.ps1" -GameDirectory ($taskGame + '\') -CacheFile $taskCache | ConvertFrom-Json
 Assert ($taskReport.CacheUsed -and $taskReport.CanRelease) 'A trailing directory separator changed the installation identity.'
+
+$taskAsset.digest = $null
+$taskReport = Check-Updates -Force
+Assert (-not $taskReport.CanRelease -and $taskReport.Errors -match 'SHA-256 digest') 'GitHub metadata without a digest was accepted.'
+$taskAsset.digest = 'sha256:' + ('1' * 64)
+$taskReport = Check-Updates -Force
+Assert ($taskReport.NeedsReview -and $taskReport.Reasons -contains 'ue4ss_asset_changed') 'A digest change on the pinned asset was missed.'
+$taskPromoted = $taskOriginal | ConvertFrom-Json
+$taskPromoted.Bundled.Digest = $taskAsset.digest
+$taskPromoted | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $taskConfig -Encoding UTF8
+$taskReport = Check-Updates
+Assert ($taskReport.Reasons.Count -eq 1 -and $taskReport.Reasons -contains 'ue4ss_review_pending' `
+    -and $taskReport.Ue4ss.ReviewedDigest -eq $taskSources.Bundled.Digest) 'Pinning the new digest erased the previous review baseline.'
+$taskRejected = $false
+try { & "$taskSandbox\check-runtime-updates.ps1" -GameDirectory $taskGame -CacheFile $taskCache -Release | Out-Null }
+catch { $taskRejected = $_.Exception.Message.Contains('compatibility review is incomplete') }
+Assert $taskRejected 'Release accepted a pinned archive with an unreviewed digest.'
+$taskPromoted.Game.ReviewedUe4ssDigest = $taskAsset.digest
+$taskPromoted | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $taskConfig -Encoding UTF8
+$taskReport = & "$taskSandbox\check-runtime-updates.ps1" -GameDirectory $taskGame -CacheFile $taskCache -Release | ConvertFrom-Json
+Assert ($taskReport.CanRelease -and $taskReport.Ue4ss.ReviewedDigest -eq $taskAsset.digest) 'Recording the reviewed digest did not clear the release gate.'
+[IO.File]::WriteAllText($taskConfig, $taskOriginal)
+$taskAsset.digest = $taskSources.Bundled.Digest
 
 Set-GameBuild '1'
 $taskReport = Check-Updates

@@ -4,14 +4,18 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Net;
+using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Web.Script.Serialization;
 
 namespace PBZKeyForge
 {
     public sealed class Ue4ssRelease
     {
-        public string Provider, Version, Source, Asset, Published, Download, AssetId, Updated;
+        static readonly Regex releaseDigest = new Regex(@"\Asha256:[0-9a-f]{64}\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        public string Provider, Version, Source, Asset, Published, Download, AssetId, Updated, Digest;
         public static Ue4ssRelease Bundled
         {
             get
@@ -25,7 +29,7 @@ namespace PBZKeyForge
         public static string CacheDirectory
         { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PBZKeyForge", "cache", "ue4ss"); } }
 
-        sealed class Sources { public string[] Api { get; set; } public string[] DownloadPrefixes { get; set; } }
+        sealed class Sources { public string Api { get; set; } public string[] DownloadPrefixes { get; set; } }
         static Sources ReadSources()
         {
             using (var reader = new StreamReader(typeof(Ue4ssRelease).Assembly.GetManifestResourceStream("PBZKeyForge.UE4SS.sources.json")))
@@ -44,9 +48,13 @@ namespace PBZKeyForge
                     if (!name.StartsWith("phantombladezero_ue4ss_", StringComparison.OrdinalIgnoreCase) || !name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) continue;
                     string url = Convert.ToString(asset["browser_download_url"]);
                     if (!url.StartsWith("https://github.com/KintaroModding/ue4ss/releases/download/", StringComparison.Ordinal)) continue;
+                    object digestValue;
+                    if (!asset.TryGetValue("digest", out digestValue) || !releaseDigest.IsMatch(Convert.ToString(digestValue)))
+                        throw new InvalidDataException(I18n.Str("ue4ss.invalid"));
                     return new Ue4ssRelease { Provider = "KintaroModding", Version = Convert.ToString(release["tag_name"]),
                         Source = Convert.ToString(release["html_url"]), Published = Convert.ToString(release["published_at"]),
-                        Asset = name, AssetId = Convert.ToString(asset["id"]), Updated = Convert.ToString(asset["updated_at"]), Download = url };
+                        Asset = name, AssetId = Convert.ToString(asset["id"]), Updated = Convert.ToString(asset["updated_at"]),
+                        Download = url, Digest = Convert.ToString(digestValue) };
                 }
             throw new InvalidDataException(I18n.Str("ue4ss.invalid"));
         }
@@ -62,15 +70,14 @@ namespace PBZKeyForge
 
         public static Ue4ssRelease CheckLatest()
         {
-            foreach (string url in ReadSources().Api)
-                try
-                {
-                    using (var response = Request(url, 7000).GetResponse())
-                    using (var reader = new StreamReader(response.GetResponseStream())) return ParseLatest(reader.ReadToEnd());
-                }
-                catch (WebException) { }
-                catch (ArgumentException) { }
-                catch (InvalidDataException) { }
+            try
+            {
+                using (var response = Request(ReadSources().Api, 7000).GetResponse())
+                using (var reader = new StreamReader(response.GetResponseStream())) return ParseLatest(reader.ReadToEnd());
+            }
+            catch (WebException) { }
+            catch (ArgumentException) { }
+            catch (InvalidDataException) { }
             throw new IOException(I18n.Str("ue4ss.checkfailed"));
         }
 
@@ -128,10 +135,12 @@ namespace PBZKeyForge
 
         public string DownloadPackage(Action<string> progress)
         {
+            if (!releaseDigest.IsMatch(Digest ?? ""))
+                throw new InvalidDataException(I18n.Str("ue4ss.invalid"));
             Directory.CreateDirectory(CacheDirectory);
             string cached = CachePath;
             if (File.Exists(cached))
-                try { ReadPackage(cached); return cached; }
+                try { VerifyDownload(cached); return cached; }
                 catch (InvalidDataException) { File.Delete(cached); }
             foreach (string prefix in ReadSources().DownloadPrefixes)
             {
@@ -143,7 +152,7 @@ namespace PBZKeyForge
                     using (var response = Request(url, 20000).GetResponse())
                     using (var input = response.GetResponseStream())
                     using (var output = File.Create(temporary)) input.CopyTo(output);
-                    ReadPackage(temporary);
+                    VerifyDownload(temporary);
                     if (File.Exists(cached)) File.Delete(cached);
                     File.Move(temporary, cached);
                     return cached;
@@ -154,6 +163,18 @@ namespace PBZKeyForge
                 finally { if (File.Exists(temporary)) File.Delete(temporary); }
             }
             throw new IOException(I18n.Str("ue4ss.downloadfailed"));
+        }
+
+        void VerifyDownload(string path)
+        {
+            using (var stream = File.OpenRead(path))
+            using (var sha256 = SHA256.Create())
+            {
+                string actual = "sha256:" + BitConverter.ToString(sha256.ComputeHash(stream)).Replace("-", "");
+                if (!string.Equals(actual, Digest, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException(I18n.Str("ue4ss.invalid"));
+            }
+            ReadPackage(path);
         }
     }
 }
