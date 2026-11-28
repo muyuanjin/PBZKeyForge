@@ -23,11 +23,11 @@ class KeyEnhancementConfigurationTests
         var config = new KeyEnhancementConfiguration();
         Check(!config.Enabled && config.Rules.Count == 0, "Default must be disabled and empty.");
         Check(!config.RuntimeHotkeys && config.CompileLua().Contains("[\"runtime_hotkeys\"]=false"), "Default must not reserve F7/F8.");
-        Check(config.CompileLua().Contains("[\"unified_native\"]=true") && KeyEnhancementInputPlan.Actions.Length == 40,
+        Check(config.CompileLua().Contains("[\"unified_native\"]=true") && KeyEnhancementInputPlan.Actions.Length == 42,
             "The compiler must request runtime ownership of registered gameplay input.");
         Check(KeyEnhancementInputPlan.Covers("IA_Execute") && !KeyEnhancementInputPlan.Covers("IA_Jump", "MouseScrollUp")
             && KeyEnhancementInputPlan.Retained("IA_Map"), "Gameplay, unsupported source and native menu domains were confused.");
-        Check(KeyEnhancementCatalog.Targets.Count(t => t.Kind == "action") == 98, "Action catalog incomplete.");
+        Check(KeyEnhancementCatalog.Targets.Count(t => t.Kind == "action") == 99, "Action catalog incomplete.");
         Check(KeyEnhancementCatalog.Targets.Count(t => t.Kind == "ability") == 227, "Ability catalog incomplete.");
         Check(KeyEnhancementCatalog.ForMapping("IA_Guard").Length == 2 && KeyEnhancementCatalog.ForMapping("IA_LightAttack").Length == 3,
             "Player-mappable identities must resolve every native action.");

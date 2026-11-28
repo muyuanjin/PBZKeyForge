@@ -5,6 +5,9 @@ namespace PBZKeyForge
 {
     public sealed partial class GameSchemeSettings
     {
+        static readonly byte[] MirrorRegistrationPrologue =
+            { 0x40,0x55,0x57,0x41,0x55,0x48,0x8d,0xac,0x24,0,0xff,0xff,0xff,0x48,0x81,0xec,0,2,0,0 };
+
         internal static InputDefaultSet InputDefaultsForSave(string inputPath)
         {
             try
@@ -25,8 +28,11 @@ namespace PBZKeyForge
                     var sections = ReadSections(stream);
                     long pe = BitConverter.ToUInt32(ReadAt(stream, 60, 4), 0);
                     ulong imageBase = BitConverter.ToUInt64(ReadAt(stream, pe + 48, 8), 0);
+                    if (MatchesInputImplementation(stream, sections, imageBase, 0x68639fd, 0xc1fa5f8, 0x687e6c0,
+                        MirrorRegistrationPrologue, 0x4876a30))
+                        return InputDefaultSet.Build304629;
                     if (MatchesInputImplementation(stream, sections, imageBase, 0x68bbb8d, 0xc21f208, 0x68cd250,
-                        new byte[] { 0x40,0x55,0x57,0x41,0x55,0x48,0x8d,0xac,0x24,0,0xff,0xff,0xff,0x48,0x81,0xec,0,2,0,0 }, 0x488ade0))
+                        MirrorRegistrationPrologue, 0x488ade0))
                         return InputDefaultSet.Current;
                     if (MatchesInputImplementation(stream, sections, imageBase, 0x688139d, 0xc1ade08, 0x48606a0,
                         new byte[] { 0x4c,0x89,0x44,0x24,0x18,0x48,0x89,0x54,0x24,0x10,0x48,0x89,0x4c,0x24,8 }, 0))

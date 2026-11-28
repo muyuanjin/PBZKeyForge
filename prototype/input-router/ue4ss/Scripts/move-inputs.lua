@@ -44,7 +44,7 @@ local function finish_ready(backend,state)
 end
 
 local function resolve(backend,target)
-    if not target.native_hold_variants then return target end
+    if not target.native_hold_variants then return Moves.sword_blossom_route(target) end
     local selected={}
     for name,value in pairs(target) do selected[name]=value end
     selected.native_hold_variants=nil

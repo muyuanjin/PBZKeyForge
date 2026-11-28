@@ -45,7 +45,7 @@ class ActionCatalogTests
     static void Run()
     {
         I18n.Current = "zh-Hans";
-        Check(KeyEnhancementCatalog.Targets.Length == 325 + CompleteMoveCatalog.Targets.Length && KeyEnhancementCatalog.Targets.Count(item => item.Kind == "action") == 98
+        Check(KeyEnhancementCatalog.Targets.Length == 326 + CompleteMoveCatalog.Targets.Length && KeyEnhancementCatalog.Targets.Count(item => item.Kind == "action") == 99
             && KeyEnhancementCatalog.Targets.Count(item => item.Kind == "ability") == 227, "The audited underlying action inventory changed.");
         UnsupportedInputRoutes();
         foreach (bool pad in new[] { false, true })
@@ -128,7 +128,7 @@ class ActionCatalogTests
         Check(functions.Where(function => function.GroupPath[0] == "native").Select(function => function.Id).OrderBy(id => id)
             .SequenceEqual(Ordinary.OrderBy(id => id)), "Standard controls must exactly match ordinary mode, without selected enhanced actions");
         string[] roots = { "locomotion", "targeting", "offense", "defense", "weapons", "shadow", "interaction", "scene", "interface", "debug" };
-        int[] counts = { 16, 8, 48, 13, 101, 76, 13, 15, 17, 22 };
+        int[] counts = { 16, 8, 49, 13, 101, 76, 13, 15, 17, 22 };
         for (int i = 0; i < roots.Length; i++)
         {
             int actual = functions.Count(function => function.GroupPath[0] == roots[i]);

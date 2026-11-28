@@ -1,4 +1,4 @@
-"""Read CL-301524 or CL-302256 input defaults without running the game.
+"""Read input defaults from supported builds without running the game.
 
 Requires Python, pycryptodome, and a caller-supplied Oodle 8 DLL. Archive keys
 remain in memory. Only input mapping metadata is written to the output JSON.
@@ -21,6 +21,10 @@ KEY_PART_OFFSETS = {
     "CL-302256": (
         0x18DC40CC, 0x18DC40D3, 0x18DC40DA, 0x18DC40E1,
         0x18DC40EC, 0x18DC40F3, 0x18DC40FA, 0x18DC4101,
+    ),
+    "CL-304629": (
+        0x185B6CFC, 0x185B6D03, 0x185B6D0A, 0x185B6D11,
+        0x185B6D1C, 0x185B6D23, 0x185B6D2A, 0x185B6D31,
     ),
 }
 PROFILES = (
@@ -337,8 +341,7 @@ def effective_bindings(bindings, build="CL-301524"):
             result.extend(candidates)
         elif identity == ("IA_ShadowArm", 2) and {(b["device"], b["key"]) for b in candidates} == {
                 ("KeyboardMouse", "LeftControl"), ("Gamepad", "Gamepad_RightTriggerAxis")}:
-            # CL-302256 RegisterIMC mirrors slot 0 into slot 2 after base registration.
-            device = "KeyboardMouse" if build == "CL-302256" else "Gamepad"
+            device = "Gamepad" if build == "CL-301524" else "KeyboardMouse"
             result.extend(b for b in candidates if b["device"] == device)
         else:
             raise ValueError("Unresolved shared registration: " + str(identity))
@@ -372,9 +375,9 @@ def extract(game_exe, paks, oodle, build="CL-301524"):
             "hardwareIdentifier": "None", "contexts": contexts,
             "bindings": sorted(bindings.values(), key=lambda item: (item["action"], item["device"], item["rawSlot"])),
             "effectiveBindings": effective_bindings(bindings.values(), build),
-            "projectionEvidence": ("CL-302256 RegisterIMC override mirrors Shadow Arm raw slot 0 into slot 2; docs/input-defaults.md"
-                                   if build == "CL-302256" else
-                                   "CL-301524 native registration identity and the three captured profile DefaultKey tables; docs/input-defaults.md")}
+            "projectionEvidence": ("CL-301524 native registration identity and the three captured profile DefaultKey tables; docs/input-defaults.md"
+                                   if build == "CL-301524" else
+                                   build + " RegisterIMC override mirrors Shadow Arm raw slot 0 into slot 2; docs/input-defaults.md")}
 
 
 def compact(result):

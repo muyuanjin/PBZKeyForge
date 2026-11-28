@@ -133,6 +133,12 @@
       ]
     },
     {
+      "path": "/PBZInput/InputActions/IA_Execution_Hold",
+      "mappingNames": [
+        "IA_Execute"
+      ]
+    },
+    {
       "path": "/PBZInput/InputActions/IA_Jump",
       "mappingNames": [
         "IA_Jump"
@@ -154,6 +160,12 @@
       "path": "/PBZInput/InputActions/IA_ShachiAbility_LongPress",
       "mappingNames": [
         "IA_ShadowArm_LongPress"
+      ]
+    },
+    {
+      "path": "/PBZInput/InputActions/IA_TakePhoto",
+      "mappingNames": [
+        "IA_PhotoMode"
       ]
     },
     {
@@ -230,7 +242,6 @@
     "/Game/PBZContent/Input/InputActions/IA_PushGameSystemMenu",
     "/Game/PBZContent/Input/InputActions/IA_SkipTutorialUI",
     "/Game/PBZContent/Input/InputActions/IA_SkipTutorialUI2",
-    "/PBZInput/InputActions/IA_TakePhoto",
     "/SGameCombatSystem/Targeting/IA_JoystickChangeLockTargetAxis",
     "/SGameCombatSystem/Targeting/IA_MouseChangeLockTargetAxis",
     "/SGameLocomotionDriver/Input/IA_JoyStickLookInput",
@@ -278,6 +289,7 @@
     "/PBZInput/InputActions/IA_DebugUI",
     "/PBZInput/InputActions/IA_DebugUI2",
     "/PBZInput/InputActions/IA_Execution",
+    "/PBZInput/InputActions/IA_Execution_Hold",
     "/PBZInput/InputActions/IA_FaceUp_Hold",
     "/PBZInput/InputActions/IA_Jump",
     "/PBZInput/InputActions/IA_NegativeFrameDebug",

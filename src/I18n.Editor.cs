@@ -8,6 +8,15 @@ namespace PBZKeyForge
         }
         static void EditorStrings()
         {
+            Editor("act.IA_PhotoMode", "拍照模式", "Photo Mode", "フォトモード", "포토 모드", "Фоторежим", "拍照模式",
+                "Mode photo", "Fotomodus", "Modo foto", "Modo Foto", "Modalità Foto", "โหมดถ่ายภาพ", "Chế Độ Chụp Ảnh", "Modo fotografia", "Modo foto");
+            Editor("preset.actionunavailable", "此游戏版本不支持「{0}」。", "This game version does not support {0}.",
+                "このゲームバージョンでは「{0}」を使用できません。", "이 게임 버전에서는 {0} 기능을 지원하지 않습니다.",
+                "Эта версия игры не поддерживает действие «{0}».", "此遊戲版本不支援「{0}」。",
+                "Cette version du jeu ne prend pas en charge « {0} ».", "Diese Spielversion unterstützt „{0}“ nicht.",
+                "Esta versión del juego no admite «{0}».", "Esta versão do jogo não oferece suporte a {0}.",
+                "Questa versione del gioco non supporta {0}.", "เกมเวอร์ชันนี้ไม่รองรับ {0}", "Phiên bản trò chơi này không hỗ trợ {0}.",
+                "Esta versão do jogo não é compatível com {0}.", "Esta versión del juego no admite «{0}».");
             OfflineStrings();
             BindingFeedbackStrings();
             PresetShareStrings();

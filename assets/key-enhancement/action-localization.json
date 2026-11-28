@@ -1571,6 +1571,36 @@
       ],
       "aliases": []
     },
+    "action:/PBZInput/InputActions/IA_Execution_Hold": {
+      "labels": {
+        "zh-Hans": "处决敌人",
+        "en": "Execute",
+        "ja": "処刑",
+        "ko": "처형",
+        "ru": "Добивание",
+        "zh-Hant": "處決敵人",
+        "fr": "Exécuter",
+        "de": "Hinrichten",
+        "es-ES": "Ejecutar",
+        "pt-BR": "Executar",
+        "it": "Esecuzione",
+        "th": "ปลิดชีพศัตรู",
+        "vi": "Kết Liễu",
+        "pt-PT": "Executar",
+        "es-419": "Ejecutar"
+      },
+      "source": "native",
+      "evidence": [
+        {
+          "asset": "/Game/PBZContent/DataTable/UI/DT_KeyBindingConfig",
+          "namespace": "Default",
+          "key": "UI_Setting_309",
+          "row": "IA_Execute",
+          "sourceOffset": 5090
+        }
+      ],
+      "aliases": []
+    },
     "action:/PBZInput/InputActions/IA_FaceUp_Hold": {
       "labels": {},
       "source": "unresolved",

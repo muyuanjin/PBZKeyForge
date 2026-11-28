@@ -699,6 +699,26 @@ test("animation movement blocks preserve held input for automatic recovery", fun
         "movement and fast movement did not recover when the animation unblocked without a physical re-press")
 end)
 
+test("only the registered photo input enters the scheduler", function()
+    local path = "/PBZInput/InputActions/IA_TakePhoto"
+    for _, registered in ipairs({false, true}) do
+        local _, native, state = fixture({unified_native=true,native_actions={path}})
+        local action = object(path..".IA_TakePhoto")
+        state.rows = {mapping(action,"P"), mapping(action,"Gamepad_DPad_Right")}
+        for _, source in ipairs(state.rows) do
+            source.SettingBehavior = registered and 1 or 2
+            if registered then source.PlayerMappableKeySettings = object("/Settings.Photo",{Name=FName("IA_PhotoMode")}) end
+        end
+        native:prepare()
+        check(native.gameplay_context == registered,"Fixed photo controls must not keep gameplay active")
+        for index, source in ipairs(state.rows) do
+            check(native.coverage[index].owner == (registered and "scheduler" or "game"),"Photo input has the wrong owner")
+            check(key(source) == (registered and "None" or (index == 1 and "P" or "Gamepad_DPad_Right")),
+                "Photo capture must mask only registered shortcuts")
+        end
+    end
+end)
+
 test("captured factory inputs request recovery only for combat and movement", function()
     stress_gc=false
     local photo="/PBZInput/InputActions/IA_TakePhoto"
@@ -707,7 +727,12 @@ test("captured factory inputs request recovery only for combat and movement", fu
         "/PBZDeflectSystem/Input/IA_Deflect","/PBZInput/InputActions/IA_AttackL_Press",photo}) do
         local backend,native,state=fixture({unified_native=true,native_actions={path}})
         local action=object(path..".Action")
-        state.rows={mapping(action,"F9")};native:prepare()
+        state.rows={mapping(action,"F9")}
+        if path==photo then
+            state.rows[1].SettingBehavior=1
+            state.rows[1].PlayerMappableKeySettings=object("/Settings.Photo",{Name=FName("IA_PhotoMode")})
+        end
+        native:prepare()
         local requests,injections=0,0
         backend.resource_costs={context={input_active=function(_,_,target,value)
             check(target.recovery_pipeline~=nil and value.x==1,"movement recovery evaluates the native pipeline")

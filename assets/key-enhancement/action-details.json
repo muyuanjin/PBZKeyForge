@@ -1118,6 +1118,26 @@
       ],
       "category": "offense/IA_Execute"
     },
+    "action:/PBZInput/InputActions/IA_Execution_Hold": {
+      "section": "gameplay",
+      "prefix": "native",
+      "parts": [
+        "@unified.variant.hold"
+      ],
+      "aliases": [
+        "Execution Hold"
+      ],
+      "semantic": true,
+      "variant": "Execution_Hold",
+      "nativeMapping": true,
+      "factoryKeyboardKeys": [
+        "E"
+      ],
+      "factoryGamepadKeys": [
+        "Gamepad_FaceButton_Right"
+      ],
+      "category": "offense/IA_Execute"
+    },
     "action:/PBZInput/InputActions/IA_FaceUp_Hold": {
       "section": "test",
       "prefix": "none",

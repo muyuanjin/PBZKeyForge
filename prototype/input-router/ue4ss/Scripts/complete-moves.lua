@@ -8,6 +8,25 @@ local function valid(value)
     return value ~= nil and value:IsValid()
 end
 
+function Moves.sword_blossom_route(spec)
+    if spec.tag ~= "Ability.Action.Hun.Light.SlitheringSword.DA" then return spec end
+    local hold = "/PBZInput/InputActions/IA_Execution_Hold.IA_Execution_Hold"
+    if not valid(StaticFindObject(hold)) then return spec end
+
+    local route = {}
+    for name, value in pairs(spec) do route[name] = value end
+    route.request_spec = spec
+    route.input_action = "/PBZInput/InputActions/IA_Execution.IA_Execution"
+    route.priority = -3
+    if spec.kind == "move" then
+        route.prepare_input = hold
+        route.activation_required_tags = nil
+    else
+        route.native_hold_inputs = {hold}
+    end
+    return route
+end
+
 local function class_path(value)
     return value:GetClass():GetFullName():gsub("^%S+ ", "")
 end
@@ -662,6 +681,7 @@ end
 
 function Moves.dispatch(backend, spec, phase, bypass,settings,bindingId)
     if phase ~= "started" and phase ~= "triggered" then return true end
+    spec = Moves.sword_blossom_route(spec)
     assert(not spec.force, "Complete moves require normal ability activation")
     if spec.entry_point or spec.completion_timeline then
         assert(type(spec.ability_class) == "string", "Prepared complete move needs an ability class")

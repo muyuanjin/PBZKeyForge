@@ -112,7 +112,7 @@ namespace PBZKeyForge
             var mappings = session.SchemeDifferences(true).Select(change => new PresetMapping {
                 Action = change.Action, Family = change.Gamepad ? change.Family : null,
                 Added = change.AddedKeys, Removed = change.RemovedKeys }).ToList();
-            var preset = new Preset { UserName = NormalizeName(name), BaselineId = PresetBaseline.CurrentId,
+            var preset = new Preset { UserName = NormalizeName(name), BaselineId = PresetBaseline.ForDefaults(session.Defaults),
                 KeyEnhancement = enhancement == null ? null : enhancement.CurrentOnly(),
                 Scopes = new[] { new PresetScope() }.Concat(session.ControllerFamilies.Select(family => new PresetScope { Family = family.Name })).ToList(),
                 UserMappings = mappings };
@@ -186,7 +186,7 @@ namespace PBZKeyForge
             if (preset.KeyEnhancement != null) preset.KeyEnhancement.CompileLua();
             foreach (var mapping in mappings)
             {
-                if (mapping == null || !PresetBaseline.Actions.Contains(mapping.Action) || mapping.Added == null || mapping.Removed == null
+                if (mapping == null || !PresetBaseline.ActionsFor(preset.BaselineId).Contains(mapping.Action) || mapping.Added == null || mapping.Removed == null
                     || !preset.Scopes.Any(scope => scope.Family == mapping.Family)
                     || mapping.Added.Concat(mapping.Removed).Any(key => string.IsNullOrWhiteSpace(key) || key == "None")
                     || mapping.Added.Intersect(mapping.Removed).Any()

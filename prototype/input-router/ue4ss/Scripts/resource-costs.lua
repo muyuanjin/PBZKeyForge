@@ -51,7 +51,7 @@ local target_matcher = Selection.matcher
 local function untuned(source)
     return source and not source.bypass and source.damage == 1 and source.startup == 1 and (source.attack or 1) == 1 and source.recovery == 1
         and (not source.recovery_mode or source.recovery_mode == "native")
-        and not source.super_armor and not source.invincible and #(source.restriction_bypasses or {}) == 0
+        and not source.super_armor and not source.invincible and not source.xieshan_combination and #(source.restriction_bypasses or {}) == 0
 end
 
 local function resource_maximum(backend,component,attribute,name)
@@ -508,7 +508,7 @@ function Costs:arm_transfer(instance,transfer)
         startup_speed=source.startup,attack_speed=source.attack,recovery_speed=source.recovery,
         recovery_mode=source.recovery_mode,recovery_delay=source.recovery_delay,recovery_blend=source.recovery_blend,
         super_armor=source.super_armor,invincible=source.invincible,
-        xieshan_binding=source.xieshan_binding,
+        xieshan_binding=source.xieshan_binding,xieshan_combination=source.xieshan_combination,
         restriction_bypasses=source.restriction_bypasses,restriction_target=source.restriction_target})
     state.phase_window = transfer.phase_window
     state.phase_windows = transfer.phase_windows
@@ -692,7 +692,7 @@ function Costs:arm(instance,bypass,settings)
         startup=settings and settings.startup_speed or 1,attack=settings and settings.attack_speed or 1,recovery=settings and settings.recovery_speed or 1,
         recovery_mode=settings and settings.recovery_mode,recovery_delay=settings and settings.recovery_delay,recovery_blend=settings and settings.recovery_blend,
         super_armor=settings and settings.super_armor,invincible=settings and settings.invincible,
-        xieshan_binding=settings and settings.xieshan_binding,
+        xieshan_binding=settings and settings.xieshan_binding,xieshan_combination=settings and settings.xieshan_combination,
         restriction_bypasses=settings and settings.restriction_bypasses,restriction_target=settings and settings.restriction_target}
     self.instances[address] = state
     if bypass and class_path(instance):find("/BaiShanFengLeiJian/",1,true) then
@@ -758,6 +758,7 @@ function Costs:activate(target, bypass, callback,settings)
         recovery_mode=settings.recovery_mode,recovery_delay=settings.recovery_delay,recovery_blend=settings.recovery_blend,
         super_armor=settings.super_armor,invincible=settings.invincible,
         xieshan_binding=binding,
+        xieshan_combination=target.xieshan_combination,
         restriction_bypasses=settings.restriction_bypasses,restriction_target=target},target)
     local transfer = self.transfers[#self.transfers]
     transfer.phase_window = target.phase_window

@@ -39,7 +39,7 @@ description: 为《影之刃零》开发键位编辑与资源 Mod 功能，提�
 
 先按目标区分绑定与战斗行为：增加防御按键仍编辑 `IA_Guard` 的有效集合；点按防御与持续架势共用这个可重绑名称，不能靠分配不同保存槽拆开。连点导致完美防御窗口衰减时，按[防御输入与战斗行为](references/deflect-behavior.md)核对共用计数与输入间隔；真正分离点按和架势需要检查输入释放事件及两层能力状态，不能承诺通过存档改键完成。
 
-支持构建的默认数据入口是 [InputDefaults](../../src/KeyboardDefaults.cs)，资源提取入口是 [extract-input-defaults.py](../../build/extract-input-defaults.py)。60 条资源注册输入按原生身份合并为 59 条最终默认，动作级集合由最终默认和固定映射生成。先按所属安装的原生注册规则确定槽归属，再合并对应方案的共享覆盖及手柄家族覆盖，不能按当前按键类别归属槽，也不能将旧存档的默认字段推广为新版注册结果。CL-302256 的影之武装槽 2 为键鼠槽 0 的镜像；CL-301524 的槽 2 属于手柄。适配新构建时同时检查资源自身设置、InputAction 继承设置及实际虚表派发的注册路径，不能由存档缺少键鼠 `DefaultKey` 推断默认值不可得。完整性应以 AssetRegistry 的类枚举核对，路径或文件名前缀筛选的结果不能单独证明无遗漏。
+支持构建的默认数据入口是 [InputDefaults](../../src/KeyboardDefaults.cs)，资源提取入口是 [extract-input-defaults.py](../../build/extract-input-defaults.py)。动作级集合由最终默认和固定映射生成。先按安装的原生注册规则确定槽归属，再合并对应方案的共享覆盖及手柄家族覆盖。CL-301524 的影之武装槽 2 属于手柄，CL-302256 与 CL-304629 的槽 2 为键鼠槽 0 的镜像。CL-304629 新增拍照与处决长按注册，见[版本证据](../../docs/game-version-compatibility.md)。适配新构建时同时检查资源自身设置、InputAction 继承设置及实际虚表派发的注册路径，并以 AssetRegistry 的类枚举核对完整性。
 
 Xbox 的标准保存 Family 为 `Xbox`，PlayStation 为 `PS`；显示名称不直接充当
 保存身份。设备编辑选项不以已连接硬件或已有家族记录为条件。没有游戏或存档

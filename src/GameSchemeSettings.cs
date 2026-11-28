@@ -20,7 +20,11 @@ namespace PBZKeyForge
             new BuildProfile("Steam CL-302256_JKS-17280",
                 "65b75c306a77eb2df3ed5a7e6b3f8dbef360f6abefa74c465196cfa19af9637c",
                 new ReaderPath("PBZS v1/1, CL-302256 file offsets", Header, 8, 20, 36,
-                    new long[] { 0xc2392c8, 0xc2392a8, 0xc2392b8, 0xc2392d8 }))
+                    new long[] { 0xc2392c8, 0xc2392a8, 0xc2392b8, 0xc2392d8 })),
+            new BuildProfile("Steam CL-304629_JKS-17496",
+                "65b75c306a77eb2df3ed5a7e6b3f8dbef360f6abefa74c465196cfa19af9637c",
+                new ReaderPath("PBZS v1/1, CL-304629 file offsets", Header, 8, 20, 36,
+                    new long[] { 0xc214138, 0xc214118, 0xc214128, 0xc214148 }))
         };
         static readonly Encoding Utf8 = new UTF8Encoding(false, true);
         static readonly Regex SchemeField = new Regex("\"KeyBindingScheme\"\\s*:\\s*\"(?<value>[^\"]*)\"");

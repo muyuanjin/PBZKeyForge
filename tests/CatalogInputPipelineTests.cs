@@ -125,6 +125,13 @@ class CatalogInputPipelineTests
             var mappedPaths = System.Text.RegularExpressions.Regex.Matches(mappingSource, "\\{\\\"(/[^\\\"]+)\\\",\\\"[^\\\"]+\\\",[012],")
                 .Cast<System.Text.RegularExpressions.Match>().Select(match => match.Groups[1].Value).Distinct().ToArray();
             Check(mappedPaths.Length == 79 && mappedPaths.All(KeyEnhancementInputPlan.HasPipeline), "Every serialized InputAction must have a catalog pipeline.");
+            const string executionHold = "/PBZInput/InputActions/IA_Execution_Hold";
+            Check(KeyEnhancementInputPlan.HasPipeline(executionHold)
+                && KeyEnhancementCatalog.ForMapping("IA_Execute").Any(target => target.Path == executionHold),
+                "The current execution mapping must include its native Hold source.");
+            Check(KeyEnhancementCatalog.ForMapping("IA_PhotoMode").Single().Path == "/PBZInput/InputActions/IA_TakePhoto",
+                "The current photo-mode mapping must use the photo action.");
+            mappedPaths = mappedPaths.Concat(new[] { executionHold }).ToArray();
             foreach (var action in KeyEnhancementCatalog.Targets.Where(target => target.Kind == "action"))
             {
                 var config = new KeyEnhancementConfiguration { Enabled = true };

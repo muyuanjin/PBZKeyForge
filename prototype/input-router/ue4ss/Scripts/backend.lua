@@ -794,7 +794,8 @@ function Backend:dispatch(spec, phase, value, bindingId, bypass, settings, nativ
         return false, self.dispatch_error
     end
     local dispatch_session, dispatch_generation = self.session, self.session and self.session.generation
-    if not releasing and self:target_failed(spec, bindingId) then return true, false end
+    local request_spec = spec.request_spec or spec
+    if not releasing and self:target_failed(request_spec, bindingId) then return true, false end
     local previous_player = self.active_player
     self.active_player = self.session and self.session:snapshot() or previous_player
     if (spec.native_hold_inputs or spec.native_hold_variants) and not nativePrepared then
@@ -807,8 +808,8 @@ function Backend:dispatch(spec, phase, value, bindingId, bypass, settings, nativ
         self.active_player = previous_player
         if dispatch_session and (self.session ~= dispatch_session
             or self.session.generation ~= dispatch_generation) then return true,false end
-        if not ok then self:fail_target(spec,accepted,bindingId); return false,accepted end
-        if result == false then self:move_rejected(spec,bindingId,reason) end
+        if not ok then self:fail_target(request_spec,accepted,bindingId); return false,accepted end
+        if result == false then self:move_rejected(request_spec,bindingId,reason) end
         return accepted,result,reason
     end
     local preparation
@@ -917,12 +918,12 @@ function Backend:dispatch(spec, phase, value, bindingId, bypass, settings, nativ
             local released = self:dispatch(spec, "canceled", {x=0,y=0,z=0}, bindingId)
             if not released then return false, result end
         end
-        self:fail_target(spec, result, bindingId)
+        self:fail_target(request_spec, result, bindingId)
         if spec.kind == "action" then return true, false end
     elseif not releasing and result == false and (spec.kind == "move" or spec.kind == "ability") then
-        self:move_rejected(spec,bindingId,reason)
+        self:move_rejected(request_spec,bindingId,reason)
     elseif not releasing then
-        self:target_succeeded(spec,bindingId)
+        self:target_succeeded(request_spec,bindingId)
     end
     return ok, result, reason
 end

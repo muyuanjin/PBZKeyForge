@@ -17,7 +17,7 @@ namespace PBZKeyForge
         sealed class Move
         {
             public string id, sourceId, tag, abilityClass, entryPoint, inputAction, prepareInput, code, category, usageKey;
-            public string executionChannel, executionType, completionTimeline;
+            public string executionChannel, executionType, completionTimeline, xieshanCombination, restrictionId;
             public string[] labelParts = new string[0];
             public string[] searchAliases = new string[0];
             public string[] requiredTags = new string[0];
@@ -74,6 +74,8 @@ namespace PBZKeyForge
         }
         public static string SourceId(string id)
         { Move move; return id != null && Moves.TryGetValue(id, out move) && !string.IsNullOrEmpty(move.sourceId) ? move.sourceId : id; }
+        internal static string RestrictionId(string id)
+        { Move move; return id != null && Moves.TryGetValue(id, out move) && !string.IsNullOrEmpty(move.restrictionId) ? move.restrictionId : id; }
         internal static string LabelSuffix(string id)
         { return string.Join(" · ", Moves[id].labelParts.Select(part => I18n.Str(part))); }
         static string WeaponLabel(Move move)
@@ -118,6 +120,7 @@ namespace PBZKeyForge
             };
             if (move.stateEffect != null) target["state_effect"] = move.stateEffect;
             if (!string.IsNullOrEmpty(move.abilityClass)) target["ability_class"] = move.abilityClass;
+            if (!string.IsNullOrEmpty(move.xieshanCombination)) target["xieshan_combination"] = move.xieshanCombination;
             if (move.activateByClass) target["activate_by_class"] = true;
             if (!string.IsNullOrEmpty(move.prepareInput)) target["prepare_input"] = move.prepareInput;
             if (!string.IsNullOrEmpty(move.completionTimeline)) target["completion_timeline"] = move.completionTimeline;

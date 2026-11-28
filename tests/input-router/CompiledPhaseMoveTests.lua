@@ -95,6 +95,7 @@ assert(breakAttacks[1].required_tags[2] == "CharacterState.WeaponUpgrade.Iron.Ca
 function FName(value) return {ToString=function() return value end} end
 local classes, nextClass = {}, 1000
 function StaticFindObject(path)
+    if path == "/PBZInput/InputActions/IA_Execution_Hold.IA_Execution_Hold" then return nil end
     if not classes[path] then
         nextClass = nextClass + 1
         local address = nextClass
@@ -152,6 +153,7 @@ local function fixture(target, bindingKey)
         state.starts=state.starts+1;state.input_requested=true
     end},activate=function(_,_,_,callback) return callback() end}
     backend.resource_costs.instances={}
+    function backend.resource_costs:recover() end
     function backend.resource_costs:restore(address) self.instances[address]=nil end
     function backend.resource_costs:arm(value)
         local state={instance=value};self.instances[value:GetAddress()]=state;return state
@@ -550,6 +552,37 @@ do
     Moves.update(backend)
     assert(state.entries == 1 and state.arguments[1] == 0 and not state.canceled,
         "The sword-blossom release must wait for original preparation and real input release")
+
+    local execution = "/PBZInput/InputActions/IA_Execution.IA_Execution"
+    local executionHold = "/PBZInput/InputActions/IA_Execution_Hold.IA_Execution_Hold"
+    local find = StaticFindObject
+    function StaticFindObject(path)
+        if path == executionHold then return object(90) end
+        return find(path)
+    end
+    for _, key in ipairs({"F8", "Gamepad_DPad_Down"}) do
+        local state, backend, step = fixture(target,key)
+        local getObject, invoke = backend.object, backend.invoke
+        local resolved = {}
+        function backend:object(path)
+            resolved[path] = true
+            return getObject(self,path == executionHold and target.prepare_input or path)
+        end
+        function backend:invoke(receiver,path,...)
+            if path:match(":TryActivateExternalActionAbilityInterruptLowerByTag$") then assert(select(3,...) == -3) end
+            return invoke(self,receiver,path,...)
+        end
+        step(0,true)
+        state:advance_input()
+        step(.1,true)
+        Moves.update(backend)
+        state:advance_input()
+        Moves.update(backend)
+        assert(resolved[execution] and resolved[executionHold] and not resolved[target.prepare_input])
+        assert(state.activations == 1 and state.stops == 1 and state.entries == 1 and not state.canceled,
+            "The current sword-blossom route must complete without the old stance tag")
+    end
+    StaticFindObject = find
 end
 for _, device in ipairs({"keyboard","pad"}) do
     for _, trigger in ipairs({"default","press","tap","release"}) do

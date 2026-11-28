@@ -147,7 +147,18 @@ namespace PBZKeyForge
         {
             var defaults = save.Defaults;
             if (preset.Vanilla || preset.CurrentProfileVanilla) { Apply(save, preset, record); return; }
-            if (preset.IsUser) UserPresetStore.Validate(preset);
+            if (preset.IsUser)
+            {
+                UserPresetStore.Validate(preset);
+                var mappings = preset.UserMappings.Select(mapping => mapping.Action);
+                if (preset.KeyEnhancement != null)
+                    mappings = mappings.Concat(preset.KeyEnhancement.NativeBindings.Where(binding => !IsPresetDefault(preset, binding)).Select(binding => binding.FunctionId))
+                        .Concat(preset.KeyEnhancement.Rules.SelectMany(rule => rule.Outputs)
+                            .Where(output => output.Kind == "mapping").Select(output => output.MappingName));
+                string unavailable = mappings.FirstOrDefault(action => PresetBaseline.Actions.Contains(action) && !defaults.HasAction(action));
+                if (unavailable != null)
+                    throw new InvalidOperationException(I18n.Str("preset.actionunavailable", I18n.Str("act." + unavailable)));
+            }
             if (ControllerProfiles.NeedsPresetFamilies(save, preset, record.ProfileId))
             {
                 var planned = save.Clone();
@@ -175,7 +186,7 @@ namespace PBZKeyForge
                                 ControllerProfiles.SetKey(planned, item, key);
                         }
                     var complete = new Preset { UserName = preset.Name, BaselineId = preset.BaselineId, Scopes = preset.Scopes,
-                        UserMappings = preset.Scopes.SelectMany(scope => PresetBaseline.Actions.Select(action =>
+                        UserMappings = preset.Scopes.SelectMany(scope => PresetBaseline.ActionsFor(preset.BaselineId).Where(defaults.HasAction).Select(action =>
                             preset.UserMappings.FirstOrDefault(mapping => mapping.Action == action && mapping.Family == scope.Family)
                             ?? new PresetMapping { Action = action, Family = scope.Family })).ToList() };
                     Apply(planned, complete, plannedRecord, PresetApplyMode.Replace, addOverflow);
@@ -268,6 +279,12 @@ namespace PBZKeyForge
         static string[] UserKeys(Preset preset, PresetMapping mapping)
         {
             return PresetBaseline.Keys(preset.BaselineId, mapping.Action, mapping.Family != null).Except(mapping.Removed).Concat(mapping.Added).Distinct().ToArray();
+        }
+
+        internal static bool IsPresetDefault(Preset preset, NativeBindingOverride binding)
+        {
+            return PresetBaseline.ActionsFor(preset.BaselineId).Contains(binding.FunctionId)
+                && new HashSet<string>(binding.Keys).SetEquals(PresetBaseline.Keys(preset.BaselineId, binding.FunctionId, binding.Device == "gamepad"));
         }
 
         /// <summary>Apply to one profile's keyboard and controller records; only vanilla resets all profiles.</summary>

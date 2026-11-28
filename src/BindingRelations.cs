@@ -215,7 +215,7 @@ namespace PBZKeyForge
 
         public string[] BindingActions(bool gamepad, int familyIndex)
         {
-            return MainForm.Actions.Select(a => a.Id).Union(BindingRecords(gamepad, familyIndex).Select(r => r.Action))
+            return MainForm.Actions.Select(a => a.Id).Union(Defaults.Actions).Union(BindingRecords(gamepad, familyIndex).Select(r => r.Action))
                 .Union(BindingRecords(gamepad, familyIndex, true).Select(r => r.Action)).ToArray();
         }
 

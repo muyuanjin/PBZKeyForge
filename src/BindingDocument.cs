@@ -19,12 +19,12 @@ namespace PBZKeyForge
             {
                 using (var stream = File.OpenRead(path)) using (var zip = new ZipArchive(stream, ZipArchiveMode.Read))
                 {
-                    string build = Read(zip, "defaults.txt", false) ?? "CL-301524";
+                    string build = Read(zip, "defaults.txt", false);
                     byte[] save; var entry = zip.GetEntry("EnhancedInputUserSettings.sav");
                     if (entry == null) throw new InvalidDataException("Missing EnhancedInputUserSettings.sav");
                     using (var input = entry.Open()) using (var output = new MemoryStream()) { input.CopyTo(output); save = output.ToArray(); }
                     document.Configuration = KeyEnhancementConfiguration.FromJson(Read(zip, "key-enhancement.json", true));
-                    document.Session = EditorSession.ImportOffline(save, build == "CL-302256" ? InputDefaultSet.Current : InputDefaultSet.Legacy, Read(zip, "scheme.txt", false));
+                    document.Session = EditorSession.ImportOffline(save, InputDefaultSet.ForBuild(build), Read(zip, "scheme.txt", false));
                 }
             }
             else if (Path.GetExtension(path).Equals(".json", StringComparison.OrdinalIgnoreCase))
@@ -79,7 +79,7 @@ namespace PBZKeyForge
                     Write(zip, "key-enhancement.json", Encoding.UTF8.GetBytes(Configuration.ToJson()));
                     Write(zip, "router-config.lua", Encoding.UTF8.GetBytes(Configuration.CompileLua()));
                     Write(zip, "scheme.txt", Encoding.UTF8.GetBytes(Session.SelectedProfile));
-                    Write(zip, "defaults.txt", Encoding.UTF8.GetBytes(Session.Defaults == InputDefaultSet.Current ? "CL-302256" : "CL-301524"));
+                    Write(zip, "defaults.txt", Encoding.UTF8.GetBytes(Session.Defaults.Build));
                 }
                 if (File.Exists(target)) File.Replace(temporary, target, null); else File.Move(temporary, target);
             }

@@ -14,7 +14,9 @@ python build\extract-input-defaults.py --game-exe <platform\steam\PBZ.exe> --pak
 
 旧版维护数据为 [`assets/input-defaults.json`](../assets/input-defaults.json)，新版为 [`assets/input-defaults-302256.json`](../assets/input-defaults-302256.json)。生成新版精简数据时使用 `--build CL-302256 --compact --output assets\input-defaults-302256.json`。精简模式与完整研究输出使用同一次资源解析结果，保留构建、三个方案、`bindings` 中的 60 条资源注册输入、`effectiveBindings` 中的 59 条最终默认及其来源，以及按 InputAction、设备和按键合并的固定映射；不包含内部属性头、导出序号或完整目录数据。
 
-提取器默认使用 CL-301524 的位置；新版添加 `--build CL-302256`，旧版可显式添加 `--build CL-301524`。两版资源解密位置分别登记，不能混用。
+提取器默认使用 CL-301524。按安装版本传入 `--build CL-301524`、`--build CL-302256` 或 `--build CL-304629`，以读取该构建的资源。
+
+1.0304629 的默认目录为 [input-defaults-304629.json](../assets/input-defaults-304629.json)。以 `--build CL-304629 --compact` 生成，其中 64 条资源注册输入合并为 63 条最终默认。相比 CL-302256，拍照模式增加键鼠槽 0（P）和手柄槽 1（方向右键），处决增加长按来源的键鼠槽 2（E）和手柄槽 3（B／圆圈）。[版本证据](game-version-compatibility.md)
 
 脚本只输出输入映射字段及资源来源，不输出资源密钥、解密后的资源包、完整资源目录或 `.uasset`。密钥在内存中从支持 EXE 的固定指令立即数位置读取，用解密后的目录挂载点验证。映射资产采用 Zen 包格式和无版本属性；脚本完整解析根对象的属性头与数据，遇到未支持的字段即停止，避免把未解析的方案覆盖误当作不存在。
 

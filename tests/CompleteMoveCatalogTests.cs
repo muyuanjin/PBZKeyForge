@@ -78,6 +78,29 @@ class CompleteMoveCatalogTests
             "Every catalog move must provide a non-empty lookup identity.");
         var session = EditorSession.CreateOffline();
         CheckMissingSource(session);
+        var burstConfig = new KeyEnhancementConfiguration { Enabled = true };
+        string[] combinations = { "Fire_Fire", "Ice_Ice", "Lightning_Lightning", "Fire_Ice", "Fire_Lightning", "Lightning_Ice", "Lightning_Fire_Ice" };
+        foreach (bool pad in new[] { false, true })
+        {
+            var workspace = new BindingWorkspace(session, burstConfig, burstConfig.Clone(), pad, pad ? 0 : -1);
+            var labels = new System.Collections.Generic.HashSet<string>();
+            foreach (string combination in combinations)
+            {
+                string id = "move:Weapon.Weapon_Hun_XieShan.GA_Hun_XieShan_DB." + combination;
+                var function = workspace.Functions.Single(item => item.Id == id);
+                Check(labels.Add(function.Label) && function.Label.Contains("印记爆发"), "Fan combination label must be distinct: " + combination);
+                workspace.Add(id, new BindingEntry { Keys = new[] { pad ? "Gamepad_DPad_Down" : "G" } });
+            }
+        }
+        foreach (var rule in burstConfig.Rules) rule.BypassRestrictions = true;
+        var burstShared = UserPresetStore.ParseShare(UserPresetStore.Share(UserPresetStore.Capture(session, "印记爆发", burstConfig))).KeyEnhancement;
+        foreach (var copy in new[] { burstConfig.Clone(), burstShared })
+        {
+            string lua = copy.CompileLua();
+            foreach (string combination in combinations)
+                Check(lua.Contains("[\"xieshan_combination\"]=\"" + combination + "\""), "Lost fan combination " + combination);
+            Check(lua.Contains("[\"restriction_groups\"]="), "Fan combinations lost native restriction metadata.");
+        }
         var config = new KeyEnhancementConfiguration { Enabled = true };
         var originalSave = session.ExportCurrentScheme();
         foreach (bool pad in new[] { false, true })

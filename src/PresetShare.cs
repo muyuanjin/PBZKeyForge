@@ -142,6 +142,7 @@ namespace PBZKeyForge
                 else using (var deflate = new DeflateStream(input, CompressionMode.Decompress)) document = Serializer.Deserialize<ShareDocument>(deflate);
             }
             PresetBaseline.Require(document.Baseline);
+            int actionCount = PresetBaseline.ActionsFor(document.Baseline).Count();
             if ((envelope[0] >= 2) != (document.Enhancement != null)) throw new InvalidDataException(I18n.Str("preset.shareupgrade"));
             var preset = new Preset { UserName = name, BaselineId = document.Baseline, Scopes = new List<PresetScope>(), UserMappings = new List<PresetMapping>() };
             if (document.Enhancement != null) preset.KeyEnhancement = EnhancementShare.Decode(document.Enhancement);
@@ -151,7 +152,7 @@ namespace PBZKeyForge
                 preset.Scopes.Add(new PresetScope { Family = family });
                 foreach (var change in scope.Changes)
                 {
-                    if (change.Action == 0 || change.Action > PresetBaseline.Actions.Length)
+                    if (change.Action == 0 || change.Action > actionCount)
                         throw new InvalidDataException(I18n.Str("preset.shareupgrade"));
                     preset.UserMappings.Add(new PresetMapping { Family = family, Action = PresetBaseline.Actions[change.Action - 1],
                         Added = (change.Added ?? new uint[0]).Select(id => Value(id, Keys, document.ExtraKeys)).ToArray(),

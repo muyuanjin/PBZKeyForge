@@ -385,6 +385,7 @@ namespace PBZKeyForge
     {
         public string Id, Kind, Path, Tag, Name, ValueType;
         public string[] MappingNames = new string[0];
+        internal string IntroducedIn;
         public override string ToString() { return Name; }
     }
 
@@ -399,7 +400,13 @@ namespace PBZKeyForge
             return unsupportedAbilityTags.Contains(tag);
         }
         public static KeyEnhancementCatalogEntry[] ForMapping(string mappingId)
-        { return Targets.Where(entry => entry.Kind == "action" && entry.MappingNames.Contains(mappingId)).ToArray(); }
+        { return ForMapping(mappingId, null); }
+
+        internal static KeyEnhancementCatalogEntry[] ForMapping(string mappingId, InputDefaultSet defaults)
+        {
+            return Targets.Where(entry => entry.Kind == "action" && entry.MappingNames.Contains(mappingId)
+                && (defaults == null || entry.IntroducedIn == null || string.CompareOrdinal(defaults.Build, entry.IntroducedIn) >= 0)).ToArray();
+        }
         static KeyEnhancementCatalogEntry[] Load()
         {
             using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("PBZKeyForge.KeyEnhancement.actions.json"))
@@ -415,6 +422,7 @@ namespace PBZKeyForge
                     {
                         string path = (string)entry["path"];
                         result.Add(new KeyEnhancementCatalogEntry { Id = "action:" + path, Kind = "action", Path = path, Name = path.Substring(path.LastIndexOf('/') + 1), ValueType = entry.ContainsKey("value_type") ? (string)entry["value_type"] : null,
+                            IntroducedIn = entry.ContainsKey("introducedIn") ? (string)entry["introducedIn"] : null,
                             MappingNames = entry.ContainsKey("mappingNames") ? ((IEnumerable)entry["mappingNames"]).Cast<string>().ToArray() : new string[0] });
                     }
                     foreach (Dictionary<string, object> entry in (IEnumerable)data["abilities"])

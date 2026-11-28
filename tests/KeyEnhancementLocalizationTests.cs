@@ -41,7 +41,7 @@ class KeyEnhancementLocalizationTests
             details = (Dictionary<string, object>)new JavaScriptSerializer { MaxJsonLength = 16777216 }.Deserialize<Dictionary<string, object>>(reader.ReadToEnd())["entries"];
         var translations = (Dictionary<string, Dictionary<string, string>>)typeof(I18n).GetField("T", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
         var nativeTargets = KeyEnhancementCatalog.Targets.Where(target => target.Kind != "move").ToArray();
-        Check(nativeTargets.Length == 325 && entries.Count == 334, "The native catalog must cover 325 available targets and retain labels for nine unsupported input routes.");
+        Check(nativeTargets.Length == 326 && entries.Count == 335, "The native catalog must cover 326 available targets and retain labels for nine unsupported input routes.");
         var sources = entries.Values.Select(value => Convert.ToString(((Dictionary<string, object>)value)["source"])).ToArray();
         Check(sources.All(source => source == "native" || source == "native-category" || source == "unresolved"),
             "A localization entry has an unknown source kind.");
@@ -75,6 +75,14 @@ class KeyEnhancementLocalizationTests
                     Check(function.Label == string.Join(" · ", new[] { label }.Concat(parts.Select(part => I18n.Str(part)))),
                         language + ": official move name and stage detail lost: " + target.Id);
                 }
+                else if (officialEntry != null && officialEntry.ContainsKey("effects"))
+                {
+                    var effect = ((System.Collections.IEnumerable)officialEntry["effects"]).Cast<Dictionary<string, object>>().First();
+                    string label = Convert.ToString(((Dictionary<string, object>)effect["labels"])[language]);
+                    var parts = officialEntry.ContainsKey("labelParts") ? ((System.Collections.IEnumerable)officialEntry["labelParts"]).Cast<object>().Select(Convert.ToString) : Enumerable.Empty<string>();
+                    Check(function.Label.EndsWith(string.Join(" · ", new[] { label }.Concat(parts.Select(part => I18n.Str(part)))), StringComparison.Ordinal),
+                        language + ": official effect name and stage detail lost: " + target.Id);
+                }
                 else if (target.Name == "IA_KeyboardMoveInput" || target.Name == "IA_JoystickMoveInput")
                     Check(function.Label.StartsWith(I18n.Str("unified.movement." + (target.Name == "IA_KeyboardMoveInput" ? "keyboard" : "joystick")), StringComparison.Ordinal)
                         && function.LabelSource == "semantic", language + ": movement axis lacks its device identity");
@@ -103,6 +111,6 @@ class KeyEnhancementLocalizationTests
         }
         I18n.Current = "en";
         Check(BindingWorkspace.FunctionLabel("ability:Ability.Action.Hun.SpecialDash") == "FLASH STEP", "SpecialDash lost its native player-facing name.");
-        Console.WriteLine("KeyEnhancementLocalizationTests PASS " + assertions + "; 325 available targets, 15 languages");
+        Console.WriteLine("KeyEnhancementLocalizationTests PASS " + assertions + "; 326 available targets, 15 languages");
     }
 }

@@ -612,6 +612,9 @@ function NativeInput:prepare()
         return
     end
     local candidates = {}; for _, action in ipairs(backend.config.native_actions or {}) do candidates[action] = true end
+    local function registered(action, source)
+        return candidates[action] and (action ~= "/PBZInput/InputActions/IA_TakePhoto" or source.mapping_name == "IA_PhotoMode")
+    end
     local targets_by_action = action_index(backend.config.targets, true)
     local overrides = backend.config.native_bindings or {}
     local overrides_by_action = action_index(overrides)
@@ -675,8 +678,9 @@ function NativeInput:prepare()
         local key = self:original_key(index, mapping, current, frame)
         local actionPath = source_path(current)
         active_actions[actionPath] = true
-        if candidates[actionPath] then gameplayContext = true end
-        local candidate = backend.config.unified_native and (candidates[actionPath] or requested_pipeline(actionPath, key)) or not backend.config.unified_native and movement[actionPath] and continuous_pipeline(current)
+        local native = registered(actionPath, current)
+        if native then gameplayContext = true end
+        local candidate = backend.config.unified_native and (native or requested_pipeline(actionPath, key)) or not backend.config.unified_native and movement[actionPath] and continuous_pipeline(current)
         local supported, reason = schedulable(current, key)
         local suppressed = backend:baseline_suppressed(mapping.Action, key, current.mapping_name, overrides_by_action[actionPath] or empty, current.action_name)
         if candidate and key ~= "None" and supported and (backend.config.unified_native or not suppressed) then
@@ -746,7 +750,7 @@ function NativeInput:prepare()
     for _, entry in ipairs(frame.templates) do
         local actionPath = source_path(entry.current)
         active_actions[actionPath] = true
-        if candidates[actionPath] then gameplayContext = true end
+        if registered(actionPath, entry.current) then gameplayContext = true end
         if expand then expand(entry.mapping, entry.index, true, entry.current) end
     end
     local function active_target(target)

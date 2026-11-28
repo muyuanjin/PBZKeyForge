@@ -24,10 +24,10 @@ class KeyEnhancementRuleEditorTests
             Editing(configuration, output);
             ReadOnly(configuration);
             Contexts(configuration);
-            CandidatePicker();
+            CandidatePicker(output);
             DefaultTriggers();
             Localization(args.Contains("--all-languages"));
-            Check(KeyEnhancementCatalog.Targets.Count(entry => entry.Kind == "action") == 98, "Action catalog count");
+            Check(KeyEnhancementCatalog.Targets.Count(entry => entry.Kind == "action") == 99, "Action catalog count");
             Check(KeyEnhancementCatalog.Targets.Count(entry => entry.Kind == "ability") == 227, "Ability catalog count");
             Console.WriteLine("KeyEnhancementRuleEditorTests PASS");
             return 0;
@@ -149,7 +149,7 @@ class KeyEnhancementRuleEditorTests
         }
     }
 
-    static void CandidatePicker()
+    static void CandidatePicker(string output)
     {
         var type = typeof(KeyEnhancementRuleEditor).GetNestedType("TargetPicker", BindingFlags.NonPublic);
         using (var picker = (Form)Activator.CreateInstance(type, new object[] { KeyEnhancementCatalog.ForMapping("IA_Guard") }))
@@ -161,6 +161,17 @@ class KeyEnhancementRuleEditorTests
             var filter = Descendants(picker).OfType<TextBox>().Single();
             filter.Text = "missing"; filter.Text = "";
             Check(choices.CheckedItems.Count == 1, "Searching discarded the selected output");
+        }
+        using (var picker = (Form)Activator.CreateInstance(type, new object[] { KeyEnhancementCatalog.ForMapping("IA_Execute") }))
+        {
+            picker.Show(); Application.DoEvents();
+            var choices = Field<CheckedListBox>(picker, "choices");
+            var names = choices.Items.Cast<object>().Select(item => item.ToString()).ToArray();
+            Check(names.Length == 2 && names.Count(name => name.Contains(I18n.Str("unified.variant.hold"))) == 1,
+                "Execution picker must distinguish the native hold action");
+            Check(ActionCatalogLabels.Category("action:/PBZInput/InputActions/IA_Execution_Hold").SequenceEqual(new[] { "offense", "IA_Execute" }),
+                "Execution hold must belong to the execution category");
+            Capture(picker, Path.Combine(output, "execution-hold-picker.png"));
         }
     }
 

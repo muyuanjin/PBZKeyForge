@@ -351,6 +351,14 @@
       ]
     },
     {
+      "path": "/PBZInput/InputActions/IA_Execution_Hold",
+      "class": "InputAction",
+      "introducedIn": "CL-304629",
+      "mappingNames": [
+        "IA_Execute"
+      ]
+    },
+    {
       "path": "/PBZInput/InputActions/IA_FaceUp_Hold",
       "class": "InputAction",
       "mappingNames": []
@@ -436,7 +444,9 @@
     {
       "path": "/PBZInput/InputActions/IA_TakePhoto",
       "class": "InputAction",
-      "mappingNames": []
+      "mappingNames": [
+        "IA_PhotoMode"
+      ]
     },
     {
       "path": "/PBZInput/InputActions/IA_TargetingDebug",

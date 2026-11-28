@@ -1,6 +1,6 @@
 local config=dofile("dist/key-enhancement-test-config.lua")
 assert(config.enabled and config.marker=="preserved")
-assert(config.unified_native and #config.native_actions == 40)
+assert(config.unified_native and #config.native_actions == 42)
 local gameplay={};for _,path in ipairs(config.native_actions) do gameplay[path]=true end
 assert(gameplay["/SGameLocomotionDriver/Input/IA_KeyboardMoveInput"] and gameplay["/SGameLocomotionDriver/Input/IA_Sprint"])
 assert(not gameplay["/Game/PBZContent/Input/InputActions/IA_Map"])

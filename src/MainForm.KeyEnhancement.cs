@@ -468,9 +468,9 @@ namespace PBZKeyForge
                 imported.CompileLua();
                 var schemeEntry = zip.GetEntry("scheme.txt"); string profile = null;
                 if (schemeEntry != null) using (var reader = new StreamReader(schemeEntry.Open(), Encoding.UTF8)) profile = reader.ReadToEnd();
-                var defaultsEntry = zip.GetEntry("defaults.txt"); string build = "CL-301524";
+                var defaultsEntry = zip.GetEntry("defaults.txt"); string build = null;
                 if (defaultsEntry != null) using (var reader = new StreamReader(defaultsEntry.Open(), Encoding.UTF8)) build = reader.ReadToEnd();
-                var session = EditorSession.ImportOffline(save, build == "CL-302256" ? InputDefaultSet.Current : InputDefaultSet.Legacy, profile);
+                var session = EditorSession.ImportOffline(save, InputDefaultSet.ForBuild(build), profile);
                 Session = session; keyEnhancementSession = session; keyEnhancementInstallation = null; keyEnhancement = imported;
                 keyEnhancementBaseline = new KeyEnhancementConfiguration(); keyEnhancementError = null; keyEnhancementRepair = false; keyEnhancementUninstall = false;
                 UpdateGameState();

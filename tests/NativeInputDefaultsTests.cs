@@ -128,6 +128,38 @@ public static class NativeInputDefaultsTests
         bool rejected=false;try{stale.Refresh();}catch(IOException){rejected=true;}
         Assert(rejected&&stale.HasAnyDrafts&&stale.Defaults==InputDefaultSet.Legacy,"An incompatible raw-2 draft was silently carried into the new rules.");
     }
+
+    static void PhotoMode(string root, string inputPath)
+    {
+        const string photo = "IA_PhotoMode";
+        var session = EditorSession.Open(inputPath);
+        session.SwitchProfile(Default);
+        Assert(session.Defaults == InputDefaultSet.Build304629, "The November game executable did not select the new defaults.");
+        int xbox = session.ControllerFamilies.Single(family => family.Name == "Xbox").Index;
+        Assert(session.BindingActions(false, -1).Contains(photo) && session.Relations(photo, false, -1).Keys.SequenceEqual(new[] { "P" }),
+            "The older input file must inherit the new keyboard photo binding.");
+        Assert(session.Relations(photo, true, xbox).Keys.SequenceEqual(new[] { "Gamepad_DPad_Right" }),
+            "The older controller profile must inherit the new photo binding.");
+        session.ReplaceRelationship(photo, "P", "F9", false, -1);
+        session.ReplaceRelationship(photo, "Gamepad_DPad_Right", "Gamepad_DPad_Left", true, xbox);
+        var document = new BindingDocument { Session = session };
+        string bundle = Path.Combine(root, "photo.zip");
+        document.Export(bundle);
+        var imported = BindingDocument.Open(bundle).Session;
+        Assert(imported.Defaults == session.Defaults && imported.Relations(photo, false, -1).Keys.SequenceEqual(new[] { "F9" })
+            && imported.Relations(photo, true, xbox).Keys.SequenceEqual(new[] { "Gamepad_DPad_Left" }),
+            "The ZIP must preserve the identified defaults and both saved photo bindings.");
+        var preset = UserPresetStore.ParseShare(UserPresetStore.Share(UserPresetStore.Capture(imported, "Photo mode")));
+        var target = EditorSession.Open(inputPath);
+        target.SwitchProfile(Default);
+        target.StagePreset(preset, PresetApplyMode.Replace);
+        Assert(target.Relations(photo, false, -1).Keys.SequenceEqual(new[] { "F9" })
+            && target.Relations(photo, true, xbox).Keys.SequenceEqual(new[] { "Gamepad_DPad_Left" }),
+            "Preset sharing must preserve the new bindings on supported builds.");
+        var legacy = EditorSession.CreateOffline();
+        Fail(() => legacy.StagePreset(preset, PresetApplyMode.Replace), "An older build accepted an unavailable action.");
+        Assert(!legacy.HasAnyDrafts, "The unavailable preset changed the older editor before rejection.");
+    }
     [STAThread]
     public static int Main(string[] args)
     {
@@ -148,6 +180,7 @@ public static class NativeInputDefaultsTests
                 Assert(SaveFile.Load(args[2]).Defaults==InputDefaultSet.Legacy,"Real launch-build installation selected incorrect input rules.");
                 Assert(SaveFile.Load(args[3]).Defaults==InputDefaultSet.Current,"Real patched installation did not select the native override rules.");
             }
+            if (args.Length >= 5) PhotoMode(root, args[4]);
             Assert(InputDefaults.RegisteredSlots(Shadow,true).SequenceEqual(new[]{1,2,3}),"Static legacy defaults changed.");
             Console.WriteLine("PASS: "+checks+" native input-default assertions; artifacts: "+root);return 0;
         }

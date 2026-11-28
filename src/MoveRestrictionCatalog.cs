@@ -28,7 +28,7 @@ namespace PBZKeyForge
 
         internal static void Apply(Dictionary<string, object> target, KeyEnhancementOutput output, bool restrictions)
         {
-            string identity = output.Kind == "move" ? output.Tag : output.Kind == "ability" ? "ability:" + output.Tag
+            string identity = output.Kind == "move" ? CompleteMoveCatalog.RestrictionId(output.Tag) : output.Kind == "ability" ? "ability:" + output.Tag
                 : output.Kind == "action" ? "action:" + (output.Path ?? "").Split('.')[0] : output.FunctionId;
             Entry entry;
             if (identity == null || !Data.entries.TryGetValue(identity, out entry)) return;

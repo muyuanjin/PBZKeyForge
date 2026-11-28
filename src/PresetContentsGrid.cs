@@ -49,10 +49,11 @@ namespace PBZKeyForge
             Rows.Clear(); BindingCount = SettingCount = 0;
             if (preset == null) return;
             var config = preset.KeyEnhancement;
+            var actions = PresetBaseline.ActionsFor(preset.BaselineId).ToArray();
             foreach (var scope in preset.Scopes)
             {
                 string device = scope.Family ?? I18n.Str("editor.keyboard");
-                foreach (string action in PresetBaseline.Actions)
+                foreach (string action in actions)
                 {
                     var mapping = preset.UserMappings.FirstOrDefault(item => item.Action == action && item.Family == scope.Family);
                     var keys = PresetBaseline.Keys(preset.BaselineId, action, scope.Family != null).AsEnumerable();
@@ -65,7 +66,7 @@ namespace PBZKeyForge
             if (config != null)
             {
                 int ruleIndex = 0;
-                foreach (var native in config.NativeBindings.Where(item => !PresetBaseline.Actions.Contains(item.FunctionId)))
+                foreach (var native in config.NativeBindings.Where(item => !actions.Contains(item.FunctionId)))
                     Binding(I18n.Str(native.Device == "gamepad" ? "editor.gamepad" : "editor.keyboard"), BindingWorkspace.FunctionLabel(native.FunctionId), Alternatives(native.Keys), I18n.Str("unified.trigger.default"), "");
                 foreach (var rule in config.Rules)
                 {

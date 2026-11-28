@@ -133,16 +133,28 @@ public static class PresetShareTests
             SameKeys(reset, "IA_Interact", null, "F11");
 
             var dense = new Preset { UserName = "大量改键", BaselineId = 1, Scopes = new List<PresetScope> { new PresetScope() },
-                UserMappings = PresetBaseline.Actions.Select(action => new PresetMapping { Action = action, Added = new[] { "F8" } }).ToList() };
+                UserMappings = PresetBaseline.ActionsFor(1).Select(action => new PresetMapping { Action = action, Added = new[] { "F8" } }).ToList() };
             string denseCode = UserPresetStore.Share(dense);
-            Assert(Payload(denseCode)[0] == 1 && UserPresetStore.ParseShare(denseCode).UserMappings.Count == 21, "Larger repeated data selects DEFLATE and roundtrips");
+            Assert(Payload(denseCode)[0] == 1 && UserPresetStore.ParseShare(denseCode).UserMappings.Count == dense.UserMappings.Count,
+                "Larger repeated data selects DEFLATE and roundtrips");
             var literals = new Preset { UserName = "额外按键", BaselineId = 1, Scopes = new List<PresetScope> { new PresetScope { Family = "CustomFamily" } },
                 UserMappings = new List<PresetMapping> { new PresetMapping { Action = "IA_Guard", Family = "CustomFamily", Added = new[] { "MouseScrollUp" } } } };
             var decodedLiterals = UserPresetStore.ParseShare(UserPresetStore.Share(literals));
             Assert(decodedLiterals.Scopes.Single().Family == "CustomFamily" && decodedLiterals.UserMappings.Single().Added.Single() == "MouseScrollUp", "Typed engine keys and save family names retain literal identities");
-            foreach (string action in PresetBaseline.Actions)
+            foreach (uint baseline in new uint[] { 1, 2 })
+            foreach (string action in PresetBaseline.ActionsFor(baseline))
                 foreach (bool gamepad in new[] { false, true })
-                    Assert(PresetBaseline.Keys(1, action, gamepad).OrderBy(key => key).SequenceEqual(InputDefaults.ForAction(action, gamepad).OrderBy(key => key)), "Baseline 1 matches verified resource defaults " + action + "/" + gamepad);
+                {
+                    var defaults = baseline == 1 ? InputDefaultSet.Legacy : InputDefaultSet.Build304629;
+                    Assert(PresetBaseline.Keys(baseline, action, gamepad).OrderBy(key => key).SequenceEqual(defaults.ForAction(action, gamepad).OrderBy(key => key)),
+                        "Baseline " + baseline + " matches verified resource defaults " + action + "/" + gamepad);
+                }
+            Assert(PresetBaseline.ActionsFor(1).Count() == 21 && !PresetBaseline.ActionsFor(1).Contains("IA_PhotoMode"), "Baseline 1 retains the published action set");
+            Assert(PresetBaseline.Actions[21] == "IA_PhotoMode", "Photo mode retains permanent action ID 22");
+            var photo = new Preset { UserName = "拍照", BaselineId = 2, Scopes = new List<PresetScope> { new PresetScope() },
+                UserMappings = new List<PresetMapping> { new PresetMapping { Action = "IA_PhotoMode", Added = new[] { "F9" }, Removed = new[] { "P" } } } };
+            Assert(UserPresetStore.ParseShare(UserPresetStore.Share(photo)).UserMappings.Single().Action == "IA_PhotoMode", "Baseline 2 shares the photo mapping");
+            Reject(Code(0, 8, 1, 18, 7, 18, 5, 8, 22, 18, 1, 71), true);
             var missing = Open(input); int before = missing.ScopeChangeCount;
             bool rejected = false; try { missing.StagePreset(literals, PresetApplyMode.OnlyPreset); } catch (InvalidOperationException) { rejected = true; }
             Assert(rejected && missing.ScopeChangeCount == before, "Missing included family rejects even Only preset atomically");

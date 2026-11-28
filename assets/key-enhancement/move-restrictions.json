@@ -438,71 +438,71 @@
     "Ability.Action.Stance": "predecessor",
     "Ability.Action.Hun.SpecialDash": "predecessor",
     "Ability.Action.Hun.ContinuousDash.Dash_02": "predecessor",
-    "Ability.Action.Hun.Light.ADash": "predecessor",
-    "Ability.Action.Hun.ShachiAbility.MoJi.A.Default": "predecessor",
-    "Ability.Action.Hun.ShachiAbility.ShachiHook": "predecessor",
-    "Ability.Action.Hun.ShachiAbility.MoJi.A.Short": "predecessor",
     "Ability.Action.Hun.Heavy.DrawDashAtk01": "predecessor",
+    "Ability.Action.Hun.ShachiAbility.MoJi.A.Short": "predecessor",
+    "Ability.Action.Hun.ShachiAbility.MoJi.A.Default": "predecessor",
+    "Ability.Action.Hun.Light.ADash": "predecessor",
     "Ability.Action.Hun.ShachiAbility.MoJi.AA.Short": "predecessor",
-    "Ability.Action.Hun.Heavy.DashAtk01": "predecessor",
     "Ability.Action.Execution": "predecessor",
-    "Ability.Action.Hun.Light.ADash.Draw": "predecessor",
+    "Ability.Action.Hun.ShachiAbility.ShachiHook": "predecessor",
+    "Ability.Action.Hun.Heavy.DashAtk01": "predecessor",
     "Ability.Action.Hun.Light.ADash.Normal": "predecessor",
+    "Ability.Action.Hun.Light.ADash.Draw": "predecessor",
     "Ability.Action.Hun.Jump": "predecessor",
+    "Ability.Action.Hun.Heavy.SnakeDual.DB": "predecessor",
     "Ability.Action.Hun.Light.Air.A.Draw": "predecessor",
     "Ability.Action.Hun.Weapon.Switch": "predecessor",
-    "Ability.Action.Hun.Heavy.SnakeDual.DB": "predecessor",
     "Ability.Action.Hun.Heavy.Iron.Buff": "predecessor",
-    "Ability.Action.Hun.Heavy.Horizontal.BladeWave": "predecessor",
-    "Ability.Action.Hun.ChiZheCanJian.AutoDodge.Normal": "predecessor",
-    "Ability.Action.Hun.Heavy.DualHook.Pursure": "predecessor",
-    "Ability.Action.Hun.Heavy.Snap": "predecessor",
-    "Ability.Action.Hun.ShachiAbility": "predecessor",
     "Ability.Action.Hun.Heavy.DrawAtk01": "predecessor",
+    "Ability.Action.Hun.ShachiAbility": "predecessor",
+    "Ability.Action.Hun.ChiZheCanJian.AutoDodge.Normal": "predecessor",
+    "Ability.Action.Hun.Heavy.Snap": "predecessor",
+    "Ability.Action.Hun.Heavy.DualHook.Pursure": "predecessor",
+    "Ability.Action.Hun.Heavy.Horizontal.BladeWave": "predecessor",
     "Ability.Action.Hun.LuanYing.Buff": "predecessor",
     "Ability.Action.Hun.Heavy.ComboAtk_N3H2": "predecessor",
     "Ability.Action.Hun.Heavy.ComboAtk_N2H2": "predecessor",
     "Ability.Action.HoldDeflect": "predecessor",
     "Ability.Action.Hun.Light.A.Draw": "predecessor",
-    "Ability.Action.Hun.Light.Snap": "predecessor",
     "Ability.Action.Hun.Light.DualHook.Pursure": "predecessor",
+    "Ability.Action.Hun.Light.Snap": "predecessor",
     "Ability.Action.Hun.ContinuousDash": "predecessor",
     "Ability.Action.Hun.Light.AAAAAA": "predecessor",
-    "Ability.Action.Hun.ShachiAbility.ShachiHook.CBB": "predecessor",
-    "Ability.Action.Hun.ShachiAbility.ShachiHook.CB": "predecessor",
-    "Ability.Action.Hun.ShachiAbility.ShachiHook.CA": "predecessor",
-    "Ability.Action.Hun.ShachiAbility.ShachiHook.CAA": "predecessor",
     "Ability.Action.Hun.ShachiAbility.LionHead.Dash": "predecessor",
+    "Ability.Action.Hun.ShachiAbility.ShachiHook.CB": "predecessor",
+    "Ability.Action.Hun.ShachiAbility.ShachiHook.CAA": "predecessor",
+    "Ability.Action.Hun.ShachiAbility.ShachiHook.CA": "predecessor",
+    "Ability.Action.Hun.ShachiAbility.ShachiHook.CBB": "predecessor",
     "Ability.Action.Hun.Dash.Direction.B": "predecessor",
-    "Ability.Action.Hun.Light": "predecessor",
     "Ability.Action.Hun.Heavy.Jigsaw.RBB": "predecessor",
+    "Ability.Action.Hun.Light": "predecessor",
+    "Ability.Action.Hun.Weapon.Switch.Dash": "predecessor",
     "Ability.Action.Hun.Weapon.Switch.UI": "predecessor",
     "Ability.Action.Hun.Weapon.Switch.Normal": "predecessor",
-    "Ability.Action.Hun.Weapon.Switch.Dash": "predecessor",
     "Ability.Action.Hun.Heavy.ShuangYue.PB": "predecessor",
-    "Ability.Action.Hun.Light.SnakeDual.A_Fast": "predecessor",
     "Ability.Action.Execution.Combat": "predecessor",
     "Ability.Action.Hun.Light.SnakeDual.A_Deflect": "predecessor",
+    "Ability.Action.Hun.Light.SnakeDual.A_Fast": "predecessor",
     "Ability.Action.Hun.Light.SnakeDual.DA": "predecessor",
     "Ability.Action.Hun.Light.Double.BTA": "predecessor",
     "Ability.Action.Hun.Heavy.Double.ATBBB": "predecessor",
     "Ability.Action.Hun.Light.JigSaw.RAAA": "predecessor",
     "Ability.Action.Execution.ShachiWeapon": "predecessor",
-    "Ability.Action.Hun.Dash.Direction": "predecessor",
     "Ability.Action.Hun.ShachiAbility.Bow.Dash": "predecessor",
     "Ability.Action.Hun.ShachiAbility.Bow.DeflectCounter": "predecessor",
+    "Ability.Action.Hun.Dash.Direction": "predecessor",
     "Ability.Action.Hun.ShachiAbility.HuangJinHuoChong.Dash": "predecessor",
     "Ability.Action.Hun.ShachiAbility.HuangJinHuoChong.DeflectCounter": "predecessor",
     "Ability.Action.Hun.ShachiAbility.HuoLiuXing.A": "predecessor",
     "Ability.Action.Hun.ShachiAbility.HuoLiuXing.AShort": "predecessor",
     "Ability.Action.Hun.ShachiAbility.HuoLiuXing.AA": "predecessor",
     "Ability.Action.Hun.Dash.Direction.F": "predecessor",
-    "Ability.Action.Hun.ShachiAbility.MiaoShouFeiDao.Common_03": "predecessor",
     "Ability.Action.Hun.ShachiAbility.MiaoShouFeiDao.Escape.02": "predecessor",
+    "Ability.Action.Hun.ShachiAbility.MiaoShouFeiDao.Common_03": "predecessor",
     "Ability.Action.Hun.ShachiAbility.MiaoShouFeiDao.Escape.03": "predecessor",
     "Ability.Action.Hun.ShachiAbility.MiaoShouFeiDao.Common_01": "predecessor",
-    "Ability.Action.Hun.ShachiAbility.MiaoShouFeiDao.Common_02": "predecessor",
     "Ability.Action.Hun.ShachiAbility.MiaoShouFeiDao.Escape.01": "predecessor",
+    "Ability.Action.Hun.ShachiAbility.MiaoShouFeiDao.Common_02": "predecessor",
     "Ability.Action.Hun.ShachiAbility.MoJi.A": "predecessor",
     "Ability.Action.Hun.ShachiAbility.PiPa.AA": "predecessor",
     "Ability.Action.Hun.ShachiAbility.PiPa.Dash": "predecessor",
@@ -14388,6 +14388,35 @@
         ],
         "equipmentSlot": "Weapon.Slot.Main"
       }
+    },
+    "action:/PBZInput/InputActions/IA_Execution_Hold": {
+      "groups": {
+        "equipment": {
+          "requiredTags": [],
+          "ignoredTags": []
+        },
+        "training": {
+          "requiredTags": [],
+          "ignoredTags": []
+        },
+        "space": {
+          "requiredTags": [],
+          "ignoredTags": []
+        },
+        "stance": {
+          "requiredTags": [],
+          "ignoredTags": []
+        },
+        "predecessor": {
+          "requiredTags": [],
+          "ignoredTags": []
+        },
+        "cooldown": {
+          "requiredTags": [],
+          "ignoredTags": []
+        }
+      },
+      "preparation": {}
     },
     "action:/PBZInput/InputActions/IA_FaceUp_Hold": {
       "groups": {
@@ -64129,6 +64158,244 @@
         "equipmentSlot": "Weapon.Slot.Main"
       }
     },
+    "move:Weapon.Weapon_Hun_XieShan.GA_Hun_XieShan_DB.Fire_Fire": {
+      "groups": {
+        "equipment": {
+          "requiredTags": [],
+          "ignoredTags": []
+        },
+        "training": {
+          "requiredTags": [],
+          "ignoredTags": []
+        },
+        "space": {
+          "requiredTags": [],
+          "ignoredTags": []
+        },
+        "stance": {
+          "requiredTags": [],
+          "ignoredTags": []
+        },
+        "predecessor": {
+          "requiredTags": [],
+          "ignoredTags": []
+        },
+        "cooldown": {
+          "requiredTags": [],
+          "ignoredTags": []
+        }
+      },
+      "preparation": {
+        "equipmentConfigs": [
+          "/PBZCombatAsset/ActorData/Players/Hun/Weapon/XieShan/Weapon_Hun_XieShan"
+        ],
+        "equipmentSlot": "Weapon.Slot.Main"
+      }
+    },
+    "move:Weapon.Weapon_Hun_XieShan.GA_Hun_XieShan_DB.Fire_Ice": {
+      "groups": {
+        "equipment": {
+          "requiredTags": [],
+          "ignoredTags": []
+        },
+        "training": {
+          "requiredTags": [],
+          "ignoredTags": []
+        },
+        "space": {
+          "requiredTags": [],
+          "ignoredTags": []
+        },
+        "stance": {
+          "requiredTags": [],
+          "ignoredTags": []
+        },
+        "predecessor": {
+          "requiredTags": [],
+          "ignoredTags": []
+        },
+        "cooldown": {
+          "requiredTags": [],
+          "ignoredTags": []
+        }
+      },
+      "preparation": {
+        "equipmentConfigs": [
+          "/PBZCombatAsset/ActorData/Players/Hun/Weapon/XieShan/Weapon_Hun_XieShan"
+        ],
+        "equipmentSlot": "Weapon.Slot.Main"
+      }
+    },
+    "move:Weapon.Weapon_Hun_XieShan.GA_Hun_XieShan_DB.Fire_Lightning": {
+      "groups": {
+        "equipment": {
+          "requiredTags": [],
+          "ignoredTags": []
+        },
+        "training": {
+          "requiredTags": [],
+          "ignoredTags": []
+        },
+        "space": {
+          "requiredTags": [],
+          "ignoredTags": []
+        },
+        "stance": {
+          "requiredTags": [],
+          "ignoredTags": []
+        },
+        "predecessor": {
+          "requiredTags": [],
+          "ignoredTags": []
+        },
+        "cooldown": {
+          "requiredTags": [],
+          "ignoredTags": []
+        }
+      },
+      "preparation": {
+        "equipmentConfigs": [
+          "/PBZCombatAsset/ActorData/Players/Hun/Weapon/XieShan/Weapon_Hun_XieShan"
+        ],
+        "equipmentSlot": "Weapon.Slot.Main"
+      }
+    },
+    "move:Weapon.Weapon_Hun_XieShan.GA_Hun_XieShan_DB.Ice_Ice": {
+      "groups": {
+        "equipment": {
+          "requiredTags": [],
+          "ignoredTags": []
+        },
+        "training": {
+          "requiredTags": [],
+          "ignoredTags": []
+        },
+        "space": {
+          "requiredTags": [],
+          "ignoredTags": []
+        },
+        "stance": {
+          "requiredTags": [],
+          "ignoredTags": []
+        },
+        "predecessor": {
+          "requiredTags": [],
+          "ignoredTags": []
+        },
+        "cooldown": {
+          "requiredTags": [],
+          "ignoredTags": []
+        }
+      },
+      "preparation": {
+        "equipmentConfigs": [
+          "/PBZCombatAsset/ActorData/Players/Hun/Weapon/XieShan/Weapon_Hun_XieShan"
+        ],
+        "equipmentSlot": "Weapon.Slot.Main"
+      }
+    },
+    "move:Weapon.Weapon_Hun_XieShan.GA_Hun_XieShan_DB.Lightning_Fire_Ice": {
+      "groups": {
+        "equipment": {
+          "requiredTags": [],
+          "ignoredTags": []
+        },
+        "training": {
+          "requiredTags": [],
+          "ignoredTags": []
+        },
+        "space": {
+          "requiredTags": [],
+          "ignoredTags": []
+        },
+        "stance": {
+          "requiredTags": [],
+          "ignoredTags": []
+        },
+        "predecessor": {
+          "requiredTags": [],
+          "ignoredTags": []
+        },
+        "cooldown": {
+          "requiredTags": [],
+          "ignoredTags": []
+        }
+      },
+      "preparation": {
+        "equipmentConfigs": [
+          "/PBZCombatAsset/ActorData/Players/Hun/Weapon/XieShan/Weapon_Hun_XieShan"
+        ],
+        "equipmentSlot": "Weapon.Slot.Main"
+      }
+    },
+    "move:Weapon.Weapon_Hun_XieShan.GA_Hun_XieShan_DB.Lightning_Ice": {
+      "groups": {
+        "equipment": {
+          "requiredTags": [],
+          "ignoredTags": []
+        },
+        "training": {
+          "requiredTags": [],
+          "ignoredTags": []
+        },
+        "space": {
+          "requiredTags": [],
+          "ignoredTags": []
+        },
+        "stance": {
+          "requiredTags": [],
+          "ignoredTags": []
+        },
+        "predecessor": {
+          "requiredTags": [],
+          "ignoredTags": []
+        },
+        "cooldown": {
+          "requiredTags": [],
+          "ignoredTags": []
+        }
+      },
+      "preparation": {
+        "equipmentConfigs": [
+          "/PBZCombatAsset/ActorData/Players/Hun/Weapon/XieShan/Weapon_Hun_XieShan"
+        ],
+        "equipmentSlot": "Weapon.Slot.Main"
+      }
+    },
+    "move:Weapon.Weapon_Hun_XieShan.GA_Hun_XieShan_DB.Lightning_Lightning": {
+      "groups": {
+        "equipment": {
+          "requiredTags": [],
+          "ignoredTags": []
+        },
+        "training": {
+          "requiredTags": [],
+          "ignoredTags": []
+        },
+        "space": {
+          "requiredTags": [],
+          "ignoredTags": []
+        },
+        "stance": {
+          "requiredTags": [],
+          "ignoredTags": []
+        },
+        "predecessor": {
+          "requiredTags": [],
+          "ignoredTags": []
+        },
+        "cooldown": {
+          "requiredTags": [],
+          "ignoredTags": []
+        }
+      },
+      "preparation": {
+        "equipmentConfigs": [
+          "/PBZCombatAsset/ActorData/Players/Hun/Weapon/XieShan/Weapon_Hun_XieShan"
+        ],
+        "equipmentSlot": "Weapon.Slot.Main"
+      }
+    },
     "move:Weapon.Weapon_Hun_YanYueDao.GA_Hun_Horizontal_A_Snap": {
       "groups": {
         "equipment": {
@@ -71221,6 +71488,40 @@
         "unclassifiedRequiredTags": [],
         "unclassifiedIgnoredTags": [],
         "requiresGrantedAbility": "/PBZCombatAsset/ActorData/Players/Hun/Abilities/ZiMingJian/New/GA_Hun_ZiMingJian_New_DB.GA_Hun_ZiMingJian_New_DB_C",
+        "equipmentSlot": "Weapon.Slot.Main"
+      }
+    },
+    "move:Weapon.YanYueDao.AzureDragon": {
+      "groups": {
+        "equipment": {
+          "requiredTags": [],
+          "ignoredTags": []
+        },
+        "training": {
+          "requiredTags": [],
+          "ignoredTags": []
+        },
+        "space": {
+          "requiredTags": [],
+          "ignoredTags": []
+        },
+        "stance": {
+          "requiredTags": [],
+          "ignoredTags": []
+        },
+        "predecessor": {
+          "requiredTags": [],
+          "ignoredTags": []
+        },
+        "cooldown": {
+          "requiredTags": [],
+          "ignoredTags": []
+        }
+      },
+      "preparation": {
+        "equipmentConfigs": [
+          "/PBZCombatAsset/ActorData/Players/Hun/Weapon/Tang/Weapon_Hun_Tang_HorseCartCombat"
+        ],
         "equipmentSlot": "Weapon.Slot.Main"
       }
     },

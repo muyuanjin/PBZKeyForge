@@ -140,16 +140,16 @@ for _,exact in ipairs({false,true}) do
     check(b.events[#b.events].timeline=="Lightning_Fire_Ice_Enhanced" and not b.events[#b.events].full,"an original-input burst clears the binding record and can choose unlocked chaos")
     b.index=1;b.resource_costs:update();b.index=0;b.resource_costs:update()
     randomIndex=8;b:cast(binding,true,exact)
-    check(b.events[#b.events].timeline=="Ice_Ice_Enhanced" and b.events[#b.events].full,"switching away and back clears the remembered effect")
+    check(b.events[#b.events].timeline=="Fire_Fire_Enhanced" and not b.events[#b.events].full,"switching away and back advances from chaos")
     b.weapon=object(20);randomIndex=1;b:cast(binding,true,exact)
-    check(b.events[#b.events].timeline=="Fire_Fire_Enhanced","replacing the current weapon config clears the record before the next read")
+    check(b.events[#b.events].timeline=="Ice_Ice_Enhanced","replacing the current weapon config advances the effect")
     hooks[weaponPath.."SetCurrentWeapon"].post()
     randomIndex=5;b:cast(binding,true,exact)
-    check(b.events[#b.events].timeline=="Fire_Fire_Enhanced","reselecting the same weapon retains the record")
+    check(b.events[#b.events].timeline=="Ice_Ice_Enhanced","reselecting the same weapon retains the record")
     b.index=1;hooks[weaponPath.."SetCurrentWeapon"].post()
     b.index=0;hooks[weaponPath.."SetCurrentWeapon"].post()
     b:cast(binding,true,exact)
-    check(b.events[#b.events].timeline=="Fire_Lightning_Enhanced","reflected weapon changes clear the record immediately")
+    check(b.events[#b.events].timeline=="Lightning_Lightning_Enhanced","reflected weapon changes advance the effect")
     b:cast({id="controller"},true,exact)
     randomIndex=3;b:cast(binding,true,exact)
     check(b.events[#b.events].timeline=="Lightning_Lightning_Enhanced","another binding's burst clears the previous binding record")
@@ -200,6 +200,67 @@ for index=1,13 do
     randomIndex=index;b:cast({id="random"},true)
     check(b.events[#b.events].timeline~="Fail","every random outcome is a real burst")
     check(b.events[#b.events].full==(index>6 and index<13),"random outcomes preserve native full-charge distinctions")
+    b.resource_costs:reset()
+end
+
+for _,third in ipairs({false,true}) do
+    local b=fixture()
+    b.third=third
+    randomIndex=1
+    local expected={"Fire_Fire", "Ice_Ice", "Lightning_Lightning", "Fire_Ice", "Fire_Lightning", "Lightning_Ice"}
+    if third then expected[#expected+1]="Lightning_Fire_Ice" end
+    for round=1,#expected+1 do
+        b:cast({id="cycle"},true)
+        local timeline=expected[(round-1)%#expected+1].."_Normal"
+        check(b.events[#b.events].timeline==timeline,"weapon switch cycles through available combinations")
+        b:cast({id="cycle"},true)
+        check(b.events[#b.events].timeline==timeline,"repeated use keeps the current effect")
+        b.index=1;b.resource_costs:update();b.index=0;b.resource_costs:update()
+    end
+    b.resource_costs:reset()
+end
+
+for _,case in ipairs({
+    {"Fire_Fire",{2,0,0}}, {"Ice_Ice",{0,2,0}}, {"Lightning_Lightning",{0,0,2}},
+    {"Fire_Ice",{1,1,0}}, {"Fire_Lightning",{1,0,1}}, {"Lightning_Ice",{0,1,1}},
+    {"Lightning_Fire_Ice",{1,1,1}}
+}) do
+    local b,attack=fixture()
+    local target={kind="move",ability_class=class,xieshan_combination=case[1]}
+    b.third=true
+    b.marks=case[2]
+    b:dispatch(target,"triggered",true,nil,false,{id=case[1]})
+    check(b.events[#b.events].timeline==case[1].."_Normal","matching marks select "..case[1])
+    b:finish()
+    b.marks={0,2,0}
+    if case[1]=="Ice_Ice" then b.marks={2,0,0} end
+    b:dispatch(target,"triggered",true,nil,false,{id=case[1]})
+    check(b.events[#b.events].timeline=="Fail" and b.marks[1]+b.marks[2]+b.marks[3]==2,
+        "mismatched marks are retained for "..case[1])
+    b:finish()
+    b.marks={0,0,0};b.soul=true
+    b:dispatch(target,"triggered",true,nil,true,{id=case[1]})
+    check(b.events[#b.events].timeline==case[1].."_Enhanced","bypass selects the bound forged effect")
+    b:native(attack)
+    check(b.events[#b.events].timeline==case[1].."_Enhanced","delayed selection retains the bound effect")
+    b.resource_costs:reset()
+end
+
+do
+    local b=fixture()
+    local target={kind="move",ability_class=class,xieshan_combination="Fire_Ice"}
+    b.marks={1,1,1}
+    b:dispatch(target,"triggered",true,nil,false,{id="fan"})
+    check(b.events[#b.events].timeline=="Fail", "the third slot must be unlocked")
+    b:finish()
+    b.third=true;b.marks={2,1,0}
+    b:dispatch(target,"triggered",true,nil,false,{id="fan"})
+    check(b.events[#b.events].timeline=="Fire_Ice_Normal" and b.events[#b.events].full,
+        "matching three marks retain native full charge")
+    b:finish()
+    b.marks={1,0,0}
+    b:dispatch(target,"triggered",true,nil,false,{id="fan",restriction_bypasses={"stance"}})
+    check(b.events[#b.events].timeline=="Fire_Ice_Normal", "restriction bypass selects the bound effect")
     b.resource_costs:reset()
 end
 

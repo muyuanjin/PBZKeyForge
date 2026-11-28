@@ -130,6 +130,7 @@ local function fixture(trigger,nativeTarget,nativeBinding,grantCount)
             return "1 "
         end
     end
+    function backend.resource_costs:recover() end
     backend.config=config
     return Router.new(config,backend),backend,state,target,config
 end
@@ -400,5 +401,82 @@ do
     state.refuse=true
     router:step(0,{G=1}); state:advance(); router:step(.01,{G=1}); router:step(.02,{})
     check(state.activations==0 and state.starts==state.stops,"Failed qualification must release all virtual Hold ownership")
+end
+do
+    local execution = "/PBZInput/InputActions/IA_Execution.IA_Execution"
+    local executionHold = "/PBZInput/InputActions/IA_Execution_Hold.IA_Execution_Hold"
+    local light = "/PBZInput/InputActions/IA_AttackL_Press.IA_AttackL_Press"
+    local lightHold = "/PBZInput/InputActions/IA_AttackL_Hold.IA_AttackL_Hold"
+    for _, updated in ipairs({false,true}) do
+        local target = {kind="ability",tag="Ability.Action.Hun.Light.SlitheringSword.DA",input_action=light,
+            native_hold_inputs={lightHold},native_release_when={timeline="Loop"},native_preparation_class="/Fixture.Sword_C"}
+        local router,backend,state = fixture("down",target,{id="sword",keys={"G"}})
+        local find, getObject = StaticFindObject, backend.object
+        function StaticFindObject(path)
+            if path == executionHold then return updated and object() or nil end
+            return find(path)
+        end
+        local paths = {}
+        function backend:object(path)
+            paths[path] = true
+            return getObject(self,path)
+        end
+        local invoke = backend.invoke
+        function backend:invoke(receiver,path,...)
+            if path:match(":TryActivateExternalActionAbilityInterruptLowerByTag$") then
+                check(select(3,...) == (updated and -3 or -5),"Sword Blossom Shield selected the wrong native priority")
+            end
+            return invoke(self,receiver,path,...)
+        end
+        router:step(0,{G=1})
+        state:advance()
+        router:step(.01,{G=1})
+        router:step(.02,{})
+        state:advance()
+        check(state.activations==1 and state.stops==1 and state.shots==1,"Sword Blossom Shield must release through its native input")
+        check(paths[updated and execution or light] and paths[updated and executionHold or lightHold]
+            and not paths[updated and lightHold or executionHold],"Sword Blossom Shield selected the wrong input route")
+
+        backend.target_failed,backend.target_succeeded,backend.fail_target = nil,nil,nil
+        backend.missing = {}
+        local messages,attempts = {},0
+        backend.log = function(message) messages[#messages+1] = message end
+        local nativeInvoke = backend.invoke
+        function backend:invoke(receiver,path,...)
+            if path:match(":TryActivateExternalActionAbilityInterruptLowerByTag$") then
+                attempts = attempts+1
+                if state.raise then error("fixture activation error") end
+            end
+            return nativeInvoke(self,receiver,path,...)
+        end
+        local clock,now = os.clock,0
+        os.clock = function() return now end
+        state.refuse = true
+        for frame=1,12 do
+            router:step(.02+frame*.01,{G=1}); state:advance()
+        end
+        local rejected = 0
+        for _,message in ipairs(messages) do
+            if message:find("Native ability activation refused",1,true) then rejected = rejected+1 end
+        end
+        check(attempts > 1 and rejected == 1,"Repeated native refusals must log once for the configured sword binding")
+
+        state.refuse,state.raise = false,true
+        for frame=1,4 do
+            router:step(.15+frame*.01,{G=1}); state:advance()
+            if backend:target_failed(target,"sword") then break end
+        end
+        check(backend:target_failed(target,"sword"),"The original sword target must be marked for retry backoff")
+        local failedAttempts = attempts
+        now = .5; router:step(.2,{G=1}); state:advance()
+        check(attempts == failedAttempts,"Holding the sword binding must respect native dispatch backoff")
+        now,state.raise = 1.1,false
+        router:step(.21,{G=1}); state:advance()
+        router:step(.22,{G=1}); state:advance()
+        check(attempts > failedAttempts and state.activations == 2,"Holding the sword binding must retry after backoff expires")
+        router:step(.23,{}); state:advance()
+        os.clock = clock
+        StaticFindObject = find
+    end
 end
 print("NativeMoveInputTests PASS "..checks)

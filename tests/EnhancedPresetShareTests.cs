@@ -163,6 +163,60 @@ class EnhancedPresetShareTests
     }
     static string[] Contents(UserPresetDialog dialog)
     { return Field<DataGridView>(dialog, "grid").Rows.Cast<DataGridViewRow>().Select(row => string.Join("|", row.Cells.Cast<DataGridViewCell>().Select(cell => Convert.ToString(cell.Value)))).ToArray(); }
+
+    static void PhotoMode()
+    {
+        const string photo = "IA_PhotoMode";
+        var factory = EditorSession.CreateOffline();
+        byte[] bytes = factory.ExportCurrentScheme();
+        var source = EditorSession.ImportOffline(bytes, InputDefaultSet.Build304629, factory.SelectedProfile);
+        var enhancement = new KeyEnhancementConfiguration { Enabled = true };
+        enhancement.EnsureSchemes(source);
+        var workspace = new BindingWorkspace(source, enhancement, enhancement.Clone(), false, -1);
+        workspace.Replace(workspace.Entries("IA_Jump").Single(entry => entry.Keys.Contains("SpaceBar")), Key("F8", "default"));
+        var unchangedPhoto = UserPresetStore.ParseShare(UserPresetStore.Share(UserPresetStore.Capture(source, "跳跃改键", enhancement)));
+        workspace.Replace(workspace.Entries(photo).Single(entry => entry.Keys.Contains("P")), Key("F9", "default"));
+        var remappedPhoto = UserPresetStore.ParseShare(UserPresetStore.Share(UserPresetStore.Capture(source, "拍照改键", enhancement)));
+        Check(remappedPhoto.BaselineId == 2 && !remappedPhoto.UserMappings.Any(mapping => mapping.Action == photo)
+            && remappedPhoto.KeyEnhancement.NativeBindings.Any(binding => binding.FunctionId == photo && binding.Keys.SequenceEqual(new[] { "F9" })),
+            "Enhanced photo changes travel in NativeBindings under baseline 2");
+        Check(unchangedPhoto.KeyEnhancement.NativeBindings.Any(binding => binding.FunctionId == photo && binding.Keys.SequenceEqual(new[] { "P" })),
+            "The unedited share still carries the original photo binding from scheme initialization");
+
+        var plan = typeof(MainForm).Assembly.GetType("PBZKeyForge.BindingPresetPlan").GetMethod("Create", Hidden);
+        foreach (var defaults in new[] { InputDefaultSet.Legacy, InputDefaultSet.Current, InputDefaultSet.Build304629 })
+        foreach (var mode in new[] { PresetApplyMode.Append, PresetApplyMode.Replace, PresetApplyMode.OnlyPreset })
+        {
+            var target = EditorSession.ImportOffline(bytes, defaults, factory.SelectedProfile);
+            var current = new KeyEnhancementConfiguration();
+            string original = current.ToJson();
+            if (defaults == InputDefaultSet.Build304629)
+            {
+                var result = Field<KeyEnhancementConfiguration>(plan.Invoke(null, new object[] { target, current, remappedPhoto, mode, -1 }), "Configuration");
+                Check(result.NativeBindings.Single(binding => binding.FunctionId == photo && binding.Device == "keyboard").Keys.Contains("F9"),
+                    "Supported build stages the enhanced photo binding: " + mode);
+                continue;
+            }
+            string unavailable = null;
+            try { plan.Invoke(null, new object[] { target, current, remappedPhoto, mode, -1 }); }
+            catch (TargetInvocationException ex) { unavailable = ex.InnerException.Message; }
+            Check(unavailable == I18n.Str("preset.actionunavailable", I18n.Str("act." + photo)) && !target.HasAnyDrafts && current.ToJson() == original,
+                defaults.Build + ": unsupported enhanced photo remap must be rejected before staging: " + mode);
+            var compatible = Field<KeyEnhancementConfiguration>(plan.Invoke(null, new object[] { target, current, unchangedPhoto, mode, -1 }), "Configuration");
+            Check(!compatible.NativeBindings.Any(binding => binding.FunctionId == photo)
+                && compatible.NativeBindings.Single(binding => binding.FunctionId == "IA_Jump" && binding.Device == "keyboard").Keys.Contains("F8"),
+                defaults.Build + ": a default photo snapshot must allow the compatible jump remap: " + mode);
+        }
+
+        using (var dialog = new UserPresetDialog(new UserPresetStore(Path.Combine(output, "baseline-library"))))
+        {
+            var padOnly = UserPresetStore.SelectScopes(UserPresetStore.Capture(factory, "旧版手柄"), new[] { new PresetScope { Family = "Xbox" } });
+            dialog.Show(); Application.DoEvents(); Inspect(dialog, UserPresetStore.Share(padOnly));
+            Check(Contents(dialog).Length == 21 && !Contents(dialog).Any(row => row.Contains(BindingWorkspace.FunctionLabel(photo))),
+                "Baseline 1 gamepad contents omit Photo Mode");
+            Shot(dialog, "baseline-1-gamepad");
+        }
+    }
     static void Review(MainForm host, Preset preset, PresetApplyMode mode, bool valid, bool accept)
     {
         Exception failure = null; bool seen = false;
@@ -307,7 +361,7 @@ class EnhancedPresetShareTests
             Application.EnableVisualStyles(); I18n.Current = "zh-Hans";
             output = Path.GetFullPath(args[0]); if (Directory.Exists(output)) throw new Exception("Use a new output directory."); Directory.CreateDirectory(output);
             if (Clipboard.ContainsText()) clipboard = Clipboard.GetText();
-            if (!args.Contains("--dialogs-only")) { Codec(); Overrides(); }
+            if (!args.Contains("--dialogs-only")) { Codec(); Overrides(); PhotoMode(); }
             Dialogs(); Console.WriteLine("EnhancedPresetShareTests PASS: " + checks); return 0;
         }
         catch (Exception ex) { Console.Error.WriteLine(ex); return 1; }

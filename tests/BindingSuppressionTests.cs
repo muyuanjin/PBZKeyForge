@@ -24,9 +24,31 @@ class BindingSuppressionTests
             foreach (bool runtime in new[] { false, true })
                 foreach (bool swap in new[] { false, true }) Move(runtime, swap);
             FixedMovement();
+            ExecutionSuppression();
             Console.WriteLine("BindingSuppressionTests PASS " + checks); return 0;
         }
         catch (Exception ex) { Console.Error.WriteLine(ex); return 1; }
+    }
+
+    static void ExecutionSuppression()
+    {
+        foreach (var defaults in new[] { InputDefaultSet.Legacy, InputDefaultSet.Current, InputDefaultSet.Build304629 })
+        foreach (bool pad in new[] { false, true })
+        {
+            var initial = EditorSession.CreateOffline();
+            var session = EditorSession.ImportOffline(initial.ExportCurrentScheme(), defaults, initial.SelectedProfile);
+            var config = new KeyEnhancementConfiguration { Enabled = true };
+            string key = pad ? "Gamepad_FaceButton_Right" : "E";
+            config.Suppressions.Add(new KeyEnhancementSuppression { ActionPath = "/PBZInput/InputActions/IA_Execution", Key = key });
+            var workspace = new BindingWorkspace(session, config, config.Clone(), pad, pad ? session.ControllerFamilies.First().Index : -1);
+            var entry = workspace.Entries("IA_Execute").Single(item => item.IsNative && item.Keys.Contains(key));
+            bool updated = defaults == InputDefaultSet.Build304629;
+            Check(entry.Suppressed == !updated && entry.Active == updated, defaults.Build + ": execution suppression must use existing input actions");
+            Check(workspace.Functions.Single(item => item.Id == "IA_Execute").Targets.Length == (updated ? 2 : 1), defaults.Build + ": incorrect execution input routes");
+            config.Suppressions.Add(new KeyEnhancementSuppression { ActionPath = "/PBZInput/InputActions/IA_Execution_Hold", Key = key });
+            entry = workspace.Entries("IA_Execute").Single(item => item.IsNative && item.Keys.Contains(key));
+            Check(entry.Suppressed && !entry.Active, defaults.Build + ": full execution suppression remained active");
+        }
     }
 
     static void Overrides(bool pad)

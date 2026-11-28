@@ -2,7 +2,7 @@
 
 ## 数据与提取入口
 
-支持构建为 CL-301524 和 1.0302256 / CL-302256；两版影之武装槽 2 的设备归属不同，见[游戏版本兼容](../../../docs/game-version-compatibility.md)。逐槽默认及原生注册证据见[默认键表](../../../docs/input-defaults.md)，数据分别保存在 [input-defaults.json](../../../assets/input-defaults.json) 和 [input-defaults-302256.json](../../../assets/input-defaults-302256.json)。`bindings` 保存 60 条资源注册输入，`effectiveBindings` 保存按原生身份合并的 59 条最终默认。默认查询必须使用当前存档的规则实例，提供动作集合、逐槽默认、已注册槽、可独立编辑槽及逻辑列到原始槽的转换；`FixedForAction` 保留不经过可重绑注册的动作输入。预览、克隆、预设和导出必须继承同一实例；不可全局切换静态表来处理不同安装。
+逐槽默认及原生注册证据见[默认键表](../../../docs/input-defaults.md)与[游戏版本兼容](../../../docs/game-version-compatibility.md)。CL-301524 与 CL-302256 各有 60 条资源注册输入和 59 条最终默认，CL-304629 有 64 条资源注册输入和 63 条最终默认。默认查询使用当前存档的规则实例，提供动作集合、逐槽默认、已注册槽、可独立编辑槽及逻辑列到原始槽的转换。`FixedForAction` 保留固定输入。预览、克隆、预设和导出继承同一规则实例。
 
 [提取器](../../../build/extract-input-defaults.py) 枚举安装包全目录中的 IMC，输出默认条目、固定映射、资源路径、InputAction 和触发器。新版的 20 个 IMC 已与 AssetRegistry 的 InputMappingContext 类集合独立核对一致。它不启动游戏、不读取玩家存档。依赖 Python、`pycryptodome` 和调用者提供的 Oodle 8 DLL，从仓库根目录运行：
 
@@ -10,7 +10,7 @@
 python build\extract-input-defaults.py --game-exe <platform\steam\PBZ.exe> --paks <ProjectPBZ\Content\Paks> --oodle <oo2core_8_win64.dll> --output dist\input-defaults.json
 ```
 
-提取新版时添加 `--build CL-302256`，默认仍为 `CL-301524`。新版输出含 60 条资源注册输入、59 条最终默认，以及 `contexts[].mappings` 中的 102 条固定来源映射。每个注册输入保留 IMC 和 mappingIndex 来源。完整研究输出保留原始映射细节。资源密钥只在进程内存中使用，输出不含密钥、完整目录或解密资源包。
+提取补丁版时添加 `--build CL-302256` 或 `--build CL-304629`，默认为 `CL-301524`。每个注册输入保留 IMC 和 mappingIndex 来源。完整研究输出保留原始映射细节。资源密钥只在进程内存中使用。
 
 ## 方案、设备与槽号
 
@@ -72,4 +72,4 @@ python build\extract-input-defaults.py --game-exe <platform\steam\PBZ.exe> --pak
 
 ## 已知限制
 
-旧版资源容器当前不可用，旧资源比较以已提取数据为界；旧版影之武装槽 2 的最终默认以三个方案保存的同一 DefaultKey 为依据。新版槽 2 以实际虚表派发、加载顺序和注册代码为依据，不受 IMC 枚举顺序影响。PBZS 认证成功不证明输入注册规则相同；输入规则识别只验证上述两版，未知程序回退旧规则。资源与原生静态证据不代替实际游戏输入验证。
+首发版资源比较以已提取数据为界，影之武装槽 2 以三个方案保存的同一 DefaultKey 为依据。两次补丁的槽 2 以实际虚表派发、加载顺序和注册代码为依据。输入规则识别已覆盖上述三个构建，未知程序使用首发规则。实机验证范围见[版本记录](../../../docs/game-version-compatibility.md)。

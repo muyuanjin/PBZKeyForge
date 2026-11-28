@@ -37,8 +37,15 @@ namespace PBZKeyForge
 
         static BindingPresetPlan CreateCurrent(EditorSession session, KeyEnhancementConfiguration current, Preset preset, PresetApplyMode mode, int selectedFamily)
         {
-            var planned = preset.KeyEnhancement == null ? current.Clone() : mode == PresetApplyMode.Append
-                ? EnhancementEditing.Append(current, preset.KeyEnhancement) : EnhancementEditing.ReplaceDevices(current, preset.KeyEnhancement, preset.Scopes);
+            var incomingEnhancement = preset.KeyEnhancement;
+            if (incomingEnhancement != null && incomingEnhancement.NativeBindings.Any(binding => !session.Defaults.HasAction(binding.FunctionId)
+                && Presets.IsPresetDefault(preset, binding)))
+            {
+                incomingEnhancement = incomingEnhancement.Clone();
+                incomingEnhancement.NativeBindings.RemoveAll(binding => !session.Defaults.HasAction(binding.FunctionId) && Presets.IsPresetDefault(preset, binding));
+            }
+            var planned = incomingEnhancement == null ? current.Clone() : mode == PresetApplyMode.Append
+                ? EnhancementEditing.Append(current, incomingEnhancement) : EnhancementEditing.ReplaceDevices(current, incomingEnhancement, preset.Scopes);
             var copy = session.CopyForPreset();
             var overflow = planned.Enabled ? Overflow(planned) : null;
             copy.StagePreset(preset, mode, overflow == null ? null : (Action<string, string, string>)delegate(string action, string key, string family) {
@@ -59,7 +66,7 @@ namespace PBZKeyForge
                 string device = pad ? "gamepad" : "keyboard";
                 foreach (string action in session.BindingActions(pad, family))
                 {
-                    var incoming = preset.KeyEnhancement == null ? null : preset.KeyEnhancement.NativeBindings.FirstOrDefault(item => item.FunctionId == action && item.Device == device);
+                    var incoming = incomingEnhancement == null ? null : incomingEnhancement.NativeBindings.FirstOrDefault(item => item.FunctionId == action && item.Device == device);
                     var existing = current.NativeBindings.FirstOrDefault(item => item.FunctionId == action && item.Device == device);
                     bool covered = preset.CurrentProfileVanilla || (preset.IsUser ? preset.UserMappings.Any(item => item.Action == action && item.Family == familyName)
                         : (pad ? preset.Gamepad : preset.Keyboard).Any(item => item.Action == action) || preset.AdditiveGuard && action == "IA_Guard");

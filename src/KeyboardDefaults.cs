@@ -16,11 +16,20 @@ namespace PBZKeyForge
             { Action = action; Gamepad = gamepad; Slot = slot; Key = key; }
         }
 
-        public static readonly InputDefaultSet Legacy = new InputDefaultSet(false);
-        public static readonly InputDefaultSet Current = new InputDefaultSet(true);
+        public static readonly InputDefaultSet Legacy = new InputDefaultSet("CL-301524", false);
+        public static readonly InputDefaultSet Current = new InputDefaultSet("CL-302256", true);
+        public static readonly InputDefaultSet Build304629 = new InputDefaultSet("CL-304629", true);
+        public readonly string Build;
         readonly bool shadowArmMirror;
 
-        InputDefaultSet(bool shadowArmMirror) { this.shadowArmMirror = shadowArmMirror; }
+        InputDefaultSet(string build, bool shadowArmMirror) { Build = build; this.shadowArmMirror = shadowArmMirror; }
+
+        public static InputDefaultSet ForBuild(string build)
+        {
+            if (build == Build304629.Build) return Build304629;
+            if (build == Current.Build) return Current;
+            return Legacy;
+        }
 
         public bool IsMirroredSlot(string action, int rawSlot)
         { return shadowArmMirror && action == "IA_ShadowArm" && rawSlot == 2; }
@@ -90,9 +99,24 @@ namespace PBZKeyForge
             new FactoryBinding("IA_ShadowArm", true, 2, "Gamepad_RightTriggerAxis"),
         };
 
+        static readonly FactoryBinding[] Build304629Bindings =
+        {
+            new FactoryBinding("IA_Execute", false, 2, "E"),
+            new FactoryBinding("IA_Execute", true, 3, "Gamepad_FaceButton_Right"),
+            new FactoryBinding("IA_PhotoMode", false, 0, "P"),
+            new FactoryBinding("IA_PhotoMode", true, 1, "Gamepad_DPad_Right"),
+        };
+
+        internal IEnumerable<string> Actions { get { return FactoryBindings.Select(binding => binding.Action).Distinct(); } }
+
+        IEnumerable<FactoryBinding> FactoryBindings
+        {
+            get { return this == Build304629 ? Bindings.Concat(Build304629Bindings) : Bindings; }
+        }
+
         IEnumerable<FactoryBinding> EffectiveBindings
         {
-            get { return Bindings.Where(binding => binding.Action != "IA_ShadowArm" || binding.Slot != 2
+            get { return FactoryBindings.Where(binding => binding.Action != "IA_ShadowArm" || binding.Slot != 2
                 || binding.Gamepad != shadowArmMirror); }
         }
 

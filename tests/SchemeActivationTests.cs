@@ -63,7 +63,8 @@ public static class SchemeActivationTests
             Assert(bytes < 1024 * 1024, "Initial authentication scanned the executable: " + bytes + " bytes read.");
             Console.WriteLine("Initial authentication I/O: " + bytes + " bytes read.");
             Assert(GameBuild(settings) == "Steam CL-301524_JKS-17219 (verified PBZS reader; exact build unknown)"
-                || GameBuild(settings) == "Steam CL-302256_JKS-17280 (verified PBZS reader; exact build unknown)",
+                || GameBuild(settings) == "Steam CL-302256_JKS-17280 (verified PBZS reader; exact build unknown)"
+                || GameBuild(settings) == "Steam CL-304629_JKS-17496 (verified PBZS reader; exact build unknown)",
                 "A compatible reader must not claim an exact executable build.");
             Console.WriteLine("Authenticated reader: " + GameBuild(settings));
             return settings;

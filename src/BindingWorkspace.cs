@@ -82,6 +82,7 @@ namespace PBZKeyForge
         BindingFunction[] functions;
         string functionsLanguage;
         string functionsProfile;
+        InputDefaultSet functionsDefaults;
         string[] customFunctionNames;
         HashSet<string> catalogFunctionIds;
         BindingSnapshot snapshotCache;
@@ -231,11 +232,11 @@ namespace PBZKeyForge
                 var customNames = definitions.Where(output => catalogFunctionIds == null || !catalogFunctionIds.Contains(OutputFunction(output)))
                     .Select(output => OutputFunction(output) + "\n" + output.Name + "\n" + output.Kind + "\n"
                         + output.Path + "\n" + output.Tag + "\n" + output.Property + "\n" + output.Code + "\n" + output.MappingName).Distinct().ToArray();
-                if (functions != null && functionsLanguage == I18n.Current && functionsProfile == session.SelectedProfile + config.SelectedSchemeId + string.Join(";", config.Schemes.Select(item => item.Id + item.Name))
+                if (functions != null && functionsDefaults == session.Defaults && functionsLanguage == I18n.Current && functionsProfile == session.SelectedProfile + config.SelectedSchemeId + string.Join(";", config.Schemes.Select(item => item.Id + item.Name))
                     && customNames.SequenceEqual(customFunctionNames))
                     return functions;
                 var result = session.BindingActions(pad, family).Select(id => new BindingFunction {
-                    Id = id, NativeAction = id, Label = FunctionLabel(id), TechnicalName = id, Targets = KeyEnhancementCatalog.ForMapping(id)
+                    Id = id, NativeAction = id, Label = FunctionLabel(id), TechnicalName = id, Targets = KeyEnhancementCatalog.ForMapping(id, session.Defaults)
                 }).ToList();
                 if (config.Schemes.Count > 0)
                 {
@@ -323,6 +324,7 @@ namespace PBZKeyForge
                 foreach (var group in result.GroupBy(function => new { function.Label, function.IdentityCode }).Where(group => group.Count() > 1))
                     foreach (var function in group) function.IdentityCode = function.Id;
                 functionsLanguage = I18n.Current;
+                functionsDefaults = session.Defaults;
                 functionsProfile = session.SelectedProfile + config.SelectedSchemeId + string.Join(";", config.Schemes.Select(item => item.Id + item.Name)); customFunctionNames = customNames;
                 lastSearchQuery = null; lastSearchResult = null;
                 return functions = OrderFunctions(result);

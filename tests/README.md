@@ -422,19 +422,20 @@ Compare both levels of factory data with the extracted resources and all 90 reco
 & $compiler /nologo /out:dist\InputDefaultsTests.exe /r:System.Core.dll /r:System.Web.Extensions.dll /r:dist\PBZKeyForge.exe tests\InputDefaultsTests.cs
 .\dist\InputDefaultsTests.exe assets\input-defaults.json samples\vanilla-base.sav
 .\dist\InputDefaultsTests.exe assets\input-defaults-302256.json samples\vanilla-base.sav
+.\dist\InputDefaultsTests.exe assets\input-defaults-304629.json samples\vanilla-base.sav
 ```
 
-The launch dataset preserves its recorded 19 contexts. The patch dataset includes all 20 contexts, InputAction-inherited mapping names and the native Shadow Arm mirror rule. Both contain 60 unique registration rows and 59 effective defaults; provenance retains repeated registrations across contexts. The captured launch fixture remains a raw 90-record comparison, not evidence for the patch's runtime projection.
+The launch and CL-302256 datasets each contain 60 unique registration rows and 59 effective defaults. CL-302256 resolves InputAction-inherited mapping names and the native Shadow Arm mirror rule across 20 contexts. CL-304629 includes 18 contexts, 64 registration rows and 63 effective defaults, including photo mode and execution Hold. The launch fixture supplies the 90 recorded controller defaults for the raw comparison.
 
 Check native layout identification, independent session defaults, mirrored-slot editing and installation updates:
 
 ```powershell
 & $compiler /nologo /out:dist\NativeInputDefaultsTests.exe /r:System.Core.dll /r:System.Windows.Forms.dll /r:dist\PBZKeyForge.exe tests\NativeInputDefaultsTests.cs
-.\dist\NativeInputDefaultsTests.exe samples\vanilla-base.sav dist\native-input-check $oldInputSave $newInputSave
+.\dist\NativeInputDefaultsTests.exe samples\vanilla-base.sav dist\native-input-check $launchInputSave $octoberInputSave $novemberInputSave
 python tests\InputDefaultsExtractionTests.py
 ```
 
-Use the input saves adjacent to each verified native installation for the last two arguments; omit them for synthetic-only checks. The native harness maps constructor, vtable and RegisterIMC fixtures to unrelated PE raw offsets, rejects incomplete evidence, checks both real installations when supplied, keeps simultaneous sessions isolated, preserves inactive raw records, and verifies keyboard additions/restoration, preset previews and new controller families. Same-path native updates retain compatible drafts and reject an obsolete independent-slot draft. All changes use generated files in the new artifact directory; source saves stay unchanged. The Python checks cover inherited, overridden and disabled mappings, zero masks, virtual mounts, slot counting, all-context discovery and build-specific effective selection.
+Use the input saves adjacent to the CL-301524, CL-302256 and CL-304629 installations in that order, or omit all three arguments for synthetic-only checks. The harness checks native layout identification, independent sessions, inactive raw records, keyboard edits and restoration, preset previews and new controller families. The November case covers photo bindings inherited by an older input save, ZIP and share-code round trips, and rejection on an installation without a photo binding slot. Same-path native updates retain compatible drafts and reject an obsolete independent-slot draft. The harness writes only within the new artifact directory. The Python checks cover mapping settings behavior, zero masks, virtual mounts, slot counting, all-context discovery and build-specific effective selection.
 
 ## Visible window rendering
 

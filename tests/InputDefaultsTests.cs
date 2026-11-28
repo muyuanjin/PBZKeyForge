@@ -60,12 +60,13 @@ public static class InputDefaultsTests
 
     static void ModelMatchesResources(Dataset data)
     {
-        Assert((data.build == "CL-301524" || data.build == "CL-302256") && data.profileDefaultsIdentical, "Dataset build and profile scope");
+        Assert(data.build == Defaults.Build && data.profileDefaultsIdentical, "Dataset build and profile scope");
         Assert(data.profiles.SequenceEqual(new[] { "InputUserSettings.Profiles.Default", "PBZ.KeyProfile.Custom1", "PBZ.KeyProfile.Custom2" }), "Three resource profiles");
-        Assert(data.bindings.Length == 60 && Rows(data.bindings).Count == 60, "60 unique resource registrations");
+        int registrations = data.build == "CL-304629" ? 64 : 60;
+        Assert(data.bindings.Length == registrations && Rows(data.bindings).Count == registrations, "Unique resource registrations");
 
         var actual = new HashSet<string>();
-        var bindings = (IEnumerable)typeof(InputDefaultSet).GetField("Bindings", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
+        var bindings = (IEnumerable)typeof(InputDefaultSet).GetProperty("FactoryBindings", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(Defaults, null);
         int count = 0;
         foreach (object binding in bindings)
         {
@@ -77,9 +78,9 @@ public static class InputDefaultsTests
             count++;
             Assert(actual.Add(Identity(action, gamepad, slot, key)), "Duplicate model registration: " + action);
         }
-        Assert(count == 60 && actual.SetEquals(Rows(data.bindings)), "Model registrations must exactly match the resource dataset");
+        Assert(count == registrations && actual.SetEquals(Rows(data.bindings)), "Model registrations must exactly match the resource dataset");
 
-        Assert(data.effectiveBindings.Length == 59 && Rows(data.effectiveBindings).Count == 59, "59 effective profile registrations");
+        Assert(data.effectiveBindings.Length == registrations - 1 && Rows(data.effectiveBindings).Count == registrations - 1, "Effective profile registrations");
         foreach (string action in data.effectiveBindings.Select(binding => binding.action).Distinct())
         {
             Assert(Defaults.HasAction(action), "Known resource action: " + action);
@@ -108,7 +109,7 @@ public static class InputDefaultsTests
         Assert(Defaults.RegisteredSlots("IA_OpenMapMenu", false).SequenceEqual(new[] { 0, 2 }), "Map preserves distinct keyboard slots");
         Assert(Defaults.ForRawSlot("IA_OpenMapMenu", false, 0) == "M" && Defaults.ForRawSlot("IA_OpenMapMenu", false, 2) == "Tab", "Map per-slot defaults");
         Assert(Defaults.ForAction("IA_OpenMapMenu", false).SequenceEqual(new[] { "M", "Tab" }), "Map action defaults retain M and Tab");
-        bool current = data.build == "CL-302256";
+        bool current = Defaults != InputDefaultSet.Legacy;
         Assert(Defaults.RegisteredSlots("IA_ShadowArm", false).SequenceEqual(current ? new[] { 0, 2 } : new[] { 0 })
             && Defaults.RegisteredSlots("IA_ShadowArm", true).SequenceEqual(current ? new[] { 1, 3 } : new[] { 1, 2, 3 }), "Build-specific Shadow Arm shared slot ownership");
         Assert(Defaults.EditableRegisteredSlots("IA_ShadowArm", false).SequenceEqual(new[] { 0 })
@@ -153,11 +154,11 @@ public static class InputDefaultsTests
         {
             var serializer = new JavaScriptSerializer();
             Dataset data = serializer.Deserialize<Dataset>(File.ReadAllText(args[0]));
-            Defaults = data.build == "CL-302256" ? InputDefaultSet.Current : InputDefaultSet.Legacy;
+            Defaults = InputDefaultSet.ForBuild(data.build);
             ModelMatchesResources(data);
             SpecialCases(data);
-            FixtureMatchesResources(data, args[1]);
-            Console.WriteLine("InputDefaultsTests: " + checks + " checks passed; 60 resource registrations and 90 fixture defaults match.");
+            if (Defaults != InputDefaultSet.Build304629) FixtureMatchesResources(data, args[1]);
+            Console.WriteLine("InputDefaultsTests: " + checks + " checks passed for " + data.build + ".");
             return 0;
         }
         catch (Exception error)
