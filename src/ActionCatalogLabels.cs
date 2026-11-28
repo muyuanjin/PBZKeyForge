@@ -9,6 +9,8 @@ namespace PBZKeyForge
 {
     public static class ActionCatalogLabels
     {
+        // Fields are populated by JSON deserialization.
+#pragma warning disable 0649
         sealed class Detail
         {
             public string section, prefix, variant, category;
@@ -21,6 +23,7 @@ namespace PBZKeyForge
         {
             public Dictionary<string, Detail> entries;
         }
+#pragma warning restore 0649
         static readonly Dictionary<string, Detail> Details = Load();
 
         public static string Label(string id, string nativeLabel)

@@ -9,6 +9,8 @@ namespace PBZKeyForge
 {
     internal static class GameMoveNames
     {
+        // Fields are populated by JSON deserialization.
+#pragma warning disable 0649
         sealed class Effect
         {
             public string kind;
@@ -25,6 +27,7 @@ namespace PBZKeyForge
         {
             public Dictionary<string, Entry> entries;
         }
+#pragma warning restore 0649
         static readonly Dictionary<string, Entry> Entries = Load();
         internal static string Label(string id, string fallback)
         {

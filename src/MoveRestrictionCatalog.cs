@@ -9,6 +9,8 @@ namespace PBZKeyForge
 {
     internal static class MoveRestrictionCatalog
     {
+        // Fields are populated by JSON deserialization.
+#pragma warning disable 0649
         sealed class Group
         {
             public string[] requiredTags = new string[0], ignoredTags = new string[0];
@@ -23,6 +25,7 @@ namespace PBZKeyForge
             public Dictionary<string, string> classificationTags;
             public Dictionary<string, Entry> entries;
         }
+#pragma warning restore 0649
         static readonly Document Data = Load();
         internal static Dictionary<string, string> ClassificationTags { get { return Data.classificationTags; } }
 

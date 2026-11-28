@@ -9,10 +9,13 @@ namespace PBZKeyForge
 {
     public static class ResourceCostCatalog
     {
+        // Fields are populated by JSON deserialization.
+#pragma warning disable 0649
         sealed class Document
         {
             public Dictionary<string, string[]> classes, tags, inputTags;
         }
+#pragma warning restore 0649
         static readonly Document Data = Load();
         internal static Dictionary<string, string[]> InputTags { get { return Data.inputTags; } }
         internal static bool IsCombatInput(string path)

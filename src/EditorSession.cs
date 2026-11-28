@@ -84,8 +84,8 @@ namespace PBZKeyForge
         public EditorConflict[] Conflicts { get { return draft.Conflicts.Values.Where(c => InScope(c.Id)).Select(CopyConflict).ToArray(); } }
 
         // Standalone source-level integration tests inject a race at the last safe boundary.
-        internal Action BeforeInputReplace;
-        internal Action BeforeActivation;
+        internal Action BeforeInputReplace = null;
+        internal Action BeforeActivation = null;
 
         public static bool IsGameRunning
         {

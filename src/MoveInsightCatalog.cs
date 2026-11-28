@@ -10,6 +10,8 @@ namespace PBZKeyForge
 {
     internal static class MoveInsightCatalog
     {
+        // Fields are populated by JSON deserialization.
+#pragma warning disable 0649
         sealed class Entry
         {
             public string id;
@@ -21,6 +23,7 @@ namespace PBZKeyForge
         {
             public Entry[] moves;
         }
+#pragma warning restore 0649
         sealed class Category
         {
             internal string Key;

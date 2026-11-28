@@ -9,6 +9,8 @@ namespace PBZKeyForge
 {
     public static class CompleteMoveCatalog
     {
+        // Fields are populated by JSON deserialization.
+#pragma warning disable 0649
         sealed class PhaseWindow
         {
             public string timeline;
@@ -41,6 +43,7 @@ namespace PBZKeyForge
         {
             public Move[] moves;
         }
+#pragma warning restore 0649
         static readonly Dictionary<string, Move> Moves = Load();
         static readonly Dictionary<string, Move[]> SourceMoves = Moves.Values
             .Where(move => !string.IsNullOrEmpty(move.sourceId))
