@@ -167,27 +167,27 @@ class Browser:
             self.session = None
 
 
-MEDIA_STATE = r'''(() => ({
- images: Array.from(document.querySelectorAll('li')).filter(li => li.querySelector('img[src*="/images/402/"]')).map(li => ({
-   url: li.querySelector('img').src,
-   title: li.querySelector('img').alt,
-   hidden: Array.from(li.querySelectorAll('span')).some(s => s.textContent.trim() === 'Hidden'),
-   thumbnail: Array.from(li.querySelectorAll('span')).some(s => s.textContent.trim() === 'Thumbnail')
- })),
- hiddenExpanded: Array.from(document.querySelectorAll('button')).find(b => b.textContent.startsWith('Hidden images'))?.getAttribute('aria-expanded')
-}))()'''
-
-
 def media_state(browser):
-    state = browser.evaluate(MEDIA_STATE)
-    if state['hiddenExpanded'] == 'false':
-        text = browser.snapshot()
-        match = re.search(r'(@e\d+) button "Hidden images \(', text)
-        if not match:
-            raise RuntimeError('Hidden images control changed; inspect Media.')
-        browser.action('press', 'Enter', '--ref', match[1])
-        state = browser.evaluate(MEDIA_STATE)
-    return state['images']
+    match = re.search(r'(@e\d+) button "Hidden images \(', browser.snapshot())
+    if match:
+        control = browser.call('read', '--ref', match[1], '--fields-json', json.dumps([
+            {'key': 'expanded', 'read': 'attribute', 'attribute': 'aria-expanded'}]))
+        if control['items'][0]['values']['expanded'] == 'false':
+            browser.action('click', match[1])
+    data = browser.call('read', '--selector', 'li:has(img[src*="/images/402/"])',
+                        '--max-nodes', '100', '--fields-json', json.dumps([
+                            {'key': 'url', 'read': 'attribute', 'selector': 'img', 'attribute': 'src'},
+                            {'key': 'title', 'read': 'attribute', 'selector': 'img', 'attribute': 'alt'},
+                            {'key': 'text', 'read': 'text'}]))
+    if data['truncated']:
+        raise RuntimeError('Incomplete media list; inspect Media before changing images.')
+    images = []
+    for item in data['items']:
+        values = item['values']
+        images.append({'url': values['url'], 'title': values['title'],
+                       'hidden': 'Hidden' in values['text'],
+                       'thumbnail': 'Thumbnail' in values['text']})
+    return images
 
 
 def image_selector(url):
@@ -235,7 +235,7 @@ def upload_and_style(browser, plan):
                 raise RuntimeError('Untitled images exist. Identify them before uploading to avoid duplicates.')
             plan['pending_upload'] = {'key': item['key'], 'before': [i['url'] for i in images]}
             save_plan(plan)
-            browser.activate('button', 'Add image(s)')
+            browser.action('click', 'div[role="button"][aria-label="Add image(s)"]')
             run(['powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
                  ROOT / 'build/select-upload-files.ps1', '-WindowTitle', CONFIG['window_title'],
                  '-Files', ROOT / item['source']])
@@ -297,32 +297,48 @@ def update_pages(browser, plan):
         raise ValueError('Short description or sticky version/length is invalid.')
     browser.navigate(CONFIG['editor'] + '/general')
     browser.wait(lambda: 'Mod version' in browser.snapshot(), 'General editor did not load.')
+    state = browser.sync()
+    browser.call('emulate', '--width', '1692', '--height', '1000', '--no-mobile', '--no-touch',
+                 '--context', state['context_id'], '--observation', state['observation_id'], json_output=False)
     browser.html(version + '/general-before.html')
     browser.action('fill', '#mod-version', '--value', version)
     browser.action('fill', '#short-description', '--value', short)
-    browser.activate('link', 'View source (Ctrl+Shift+S)')
+    browser.wait(lambda: ref_for(browser.snapshot(), 'link', 'View source (Ctrl+Shift+S)', optional=True),
+                 'Description editor did not load.')
+    browser.action('click', ref_for(browser.snapshot(), 'link', 'View source (Ctrl+Shift+S)'))
     browser.action('fill', 'textarea[dir="ltr"][placeholder="Describe your mod in detail..."]', '--value', description)
-    browser.activate('link', 'View source (Ctrl+Shift+S)')
+    browser.action('click', ref_for(browser.snapshot(), 'link', 'View source (Ctrl+Shift+S)'))
     # General has two Save buttons; the first is the fixed header control.
     save_buttons = re.findall(r'(@e\d+) button "Save"(?! \[disabled\])', browser.snapshot())
     if save_buttons:
         browser.action('press', 'Enter', '--ref', save_buttons[0])
     browser.wait(lambda: 'button "Save" [disabled]' in browser.snapshot(), 'General save did not complete.')
+    update_sticky(browser, plan)
+
+
+def update_sticky(browser, plan):
+    version = plan['version']
+    sticky = (ROOT / 'docs/nexus-pinned-post.bbcode.txt').read_text(encoding='utf-8-sig')
     browser.navigate(CONFIG['page'] + '?tab=posts')
     browser.wait(lambda: 'Edit post' in browser.snapshot(), 'Posts did not load.')
     browser.html(version + '/posts-before.html')
-    existing = browser.evaluate('document.querySelector(' + json.dumps('#edit-comment-post-' + CONFIG['sticky']) + ')?.value')
+    fields = browser.call('read', '--selector', '#edit-comment-post-' + CONFIG['sticky'],
+                          '--fields-json', '[{"key":"value","read":"value"}]')
+    existing = fields['items'][0]['values']['value'] if fields['items'] else None
     if existing and existing.replace('\r\n', '\n').strip() == sticky.replace('\r\n', '\n').strip():
-        print('Homepage saved; existing sticky already matches.', flush=True)
+        print('Existing sticky already matches.', flush=True)
         return
+    state = browser.sync()
+    browser.call('emulate', '--width', '1692', '--height', '1000', '--no-mobile', '--no-touch',
+                 '--context', state['context_id'], '--observation', state['observation_id'], json_output=False)
     browser.action('click', '#edit-comment-' + CONFIG['sticky'])
-    browser.activate('button', '[BBCODE]')
+    browser.action('click', '#edit-comment-form-' + CONFIG['sticky'] + ' .mswitch')
     browser.action('fill', '#edit-comment-post-' + CONFIG['sticky'], '--value', sticky)
-    browser.activate('button', '[BBCODE]')
-    browser.activate('link', 'Submit')
+    browser.action('click', '#edit-comment-form-' + CONFIG['sticky'] + ' .mswitch')
+    browser.action('click', '#submit-edit-comment-' + CONFIG['sticky'])
     browser.wait(lambda: ref_for(browser.snapshot(), 'link', 'Submit', optional=True) is None,
                  'Sticky submission did not finish.')
-    print('Homepage and existing sticky saved.', flush=True)
+    print('Existing sticky saved.', flush=True)
 
 
 def cleanup_and_order(browser, plan):
@@ -478,7 +494,7 @@ def loaded_images(browser, intended):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('stage', choices=['prepare', 'files', 'media', 'pages', 'cleanup', 'verify', 'finish'])
+    parser.add_argument('stage', choices=['prepare', 'files', 'media', 'pages', 'posts', 'cleanup', 'verify', 'finish'])
     parser.add_argument('--version', required=True, type=version_text)
     parser.add_argument('--previous-version', type=version_text)
     parser.add_argument('--browser', help='Explicit browser-skill instance ID or verified unique label')
@@ -500,6 +516,8 @@ def main():
             upload_and_style(browser, plan)
         if args.stage in ('pages', 'finish'):
             update_pages(browser, plan)
+        if args.stage == 'posts':
+            update_sticky(browser, plan)
         if args.stage in ('cleanup', 'finish'):
             cleanup_and_order(browser, plan)
         if args.stage in ('verify', 'finish'):

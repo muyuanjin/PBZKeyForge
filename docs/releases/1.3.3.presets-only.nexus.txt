@@ -1,1 +1,1 @@
-Eight ordinary key-binding layouts for Phantom Blade Zero. Copy the desired save into the game's Saved folder and select Custom 1 in game. This archive contains no editor, UE4SS or enhancement runtime. For the editor and the 1.0304629 input update, download the main PBZKeyForge package.
+Choose from eight key-binding presets for Phantom Blade Zero 1.0304629. Copy the desired save into the game's Saved folder and select Custom 1 in game. Download the main package for the editor, custom combat timing and enhanced bindings.
