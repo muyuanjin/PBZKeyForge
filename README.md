@@ -8,13 +8,13 @@ A key binding editor for **Phantom Blade Zero** that writes the game's own input
 
 `PBZKeyForge.exe` · single file · no installer · no .NET runtime download · Windows 10/11
 
-![PBZKeyForge 1.3.2 Key Enhancement and independent schemes](assets/screenshots/1.3.2/enhancement-main-en.png)
+![PBZKeyForge 1.3.3 Key Enhancement and independent schemes](assets/screenshots/1.3.3/enhancement-main-en.png)
 
-![PBZKeyForge 1.3.2 additional Phantom Edge actions](assets/screenshots/1.3.2/enhancement-actions-en.png)
+![PBZKeyForge 1.3.3 additional Phantom Edge actions](assets/screenshots/1.3.3/enhancement-actions-en.png)
 
-![PBZKeyForge 1.3.2 per-binding combat settings](assets/screenshots/1.3.2/enhancement-tuning-en.png)
+![PBZKeyForge 1.3.3 per-binding combat settings](assets/screenshots/1.3.3/enhancement-tuning-en.png)
 
-[Feature screenshots in English and Simplified Chinese](assets/screenshots/1.3.2/README.md)
+[Feature screenshots in English and Simplified Chinese](assets/screenshots/1.3.3/README.md)
 
 ---
 
@@ -44,7 +44,9 @@ The in-game screen validates on **save**, not at runtime, and it rejects any bin
 
 ## Updates and credits
 
-**More → About and updates** checks the latest stable application release and offers **Update and restart**. It downloads the complete package, updates GUI/CLI and documentation, and retains saves, personal presets, preferences and game Mod configuration. Failed replacement restores earlier files; GitHub and Nexus Mods links remain available for manual downloads. Game Mod updates are managed separately.
+Open **More → About and updates** and click **Check for updates** to check the latest stable application release and use **Update and restart** when available. It downloads the complete package, updates GUI/CLI and documentation, and retains saves, personal presets, preferences and game Mod configuration. Failed replacement restores earlier files; GitHub and Nexus Mods links remain available for manual downloads. Game Mod updates are managed separately.
+
+To upgrade an existing Key Enhancement installation, open **More → About and updates**, click **Check for updates**, and update the application, then close the game. Reopen the editor and use **Update enhancement mod** when offered. Enabling or updating the enhancement checks for a newer PBZ UE4SS package. When an update is offered, you can download it, select a package manually, or continue with the installed runtime. The component menu beside Key Enhancement also has **Check / update UE4SS**. The runtime update backs up replaced files and preserves existing settings and other Mods. Check the release's game compatibility notes before choosing a runtime, especially when the installed runtime version appears as unknown.
 
 Key Enhancement loads PBZInputRouter through [KintaroModding’s PBZ UE4SS](https://github.com/KintaroModding/ue4ss). It routes supported gameplay inputs; menu, text and unsupported pipelines remain native. Thanks to KintaroModding, the [UE4SS community](https://github.com/UE4SS-RE/RE-UE4SS), protobuf-net, controller artwork contributors and players. Licenses and attribution: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
@@ -128,7 +130,7 @@ Activating a scheme edits only `KeyBindingScheme` in the adjacent `PBZSharedSett
 - **Do not open the in-game keybind screen and press apply or reset after using this tool.** The game validates on its own save and rewrites the whole file, discarding these bindings. If you do, just re-apply.
 - Only one mod that replaces `EnhancedInputUserSettings.sav` can be active at a time.
 - Editing an inactive scheme's keyboard and gamepad bindings is supported. Check *Set game scheme to…* and press *Apply changes* when you want the game to use it. Gamepad records are matched by `ProfileId`; another scheme's records are preserved even when their `Family` values are identical.
-- Supports the Steam launch build (`CL-301524`) and patch 1.0302256 (`CL-302256`), including their different Phantom Edge slot rules and both scheme-activation readers. Later builds with the same key-derivation instructions and PBZS format can be discovered and authenticated locally; initial discovery runs in the background. Find interaction rebinding under *Action view → Interact / Talk*, or select E / B / Circle in Key view. Existing presets/share codes remain compatible. See [version evidence and validation scope](docs/game-version-compatibility.md). The tool refuses to write files it cannot parse or authenticate.
+- Recognizes the Steam launch build (`CL-301524`), 1.0302256 (`CL-302256`) and 1.0304629 (`CL-304629`), including their input defaults and scheme settings. Later builds with the same key-derivation instructions and PBZS format can be discovered and authenticated locally; initial discovery runs in the background. Find interaction rebinding under *Action view → Interact / Talk*, or select E / B / Circle in Key view. Existing presets/share codes remain compatible. See [version evidence and validation scope](docs/game-version-compatibility.md). The tool refuses to write files it cannot parse or authenticate.
 
 ## Build from source
 
@@ -161,7 +163,9 @@ Not affiliated with S-Game. Use at your own risk, keep the backup.
 
 ## 简体中文
 
-**更多 → 关于与更新** 可检查正式版本并自动下载、重启更新程序，同时更新 GUI、CLI 和说明文件，保留存档、个人预设、偏好及游戏 Mod 配置。替换失败会恢复已替换的旧文件；自动更新失败时，可选择 GitHub 或 Nexus Mods 手动下载。游戏 Mod 更新独立管理。
+打开 **更多 → 关于与更新**，点击 **检查更新**，即可检查正式版本并在有更新时下载、重启更新程序，同时更新 GUI、CLI 和说明文件，保留存档、个人预设、偏好及游戏 Mod 配置。替换失败会恢复已替换的旧文件；自动更新失败时，可选择 GitHub 或 Nexus Mods 手动下载。游戏 Mod 更新独立管理。
+
+升级已有的键位增强时，打开 **更多 → 关于与更新**，点击 **检查更新** 并更新程序，然后退出游戏。重新打开编辑器，出现 **更新增强模组** 时点击该按钮。启用或更新增强模组时，程序会检查新版 PBZ UE4SS。收到更新提示后，可以自动下载、手动选择安装包或继续使用现有运行时。键位增强旁的组件菜单也有 **检查 / 更新 UE4SS**。更新运行时会备份被替换的文件，保留已有设置和其他 Mod。选择运行时前请查看对应版本的游戏兼容说明，尤其是已有运行时显示为未知版本时。
 
 键位增强通过 [KintaroModding 的影之刃零 UE4SS](https://github.com/KintaroModding/ue4ss) 加载 PBZInputRouter，接管受支持的玩法输入。菜单、文本及未支持的管线仍由游戏执行。感谢 KintaroModding、[UE4SS 社区](https://github.com/UE4SS-RE/RE-UE4SS)、protobuf-net、手柄素材贡献者和玩家反馈。完整许可和致谢见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
 
@@ -171,13 +175,13 @@ Not affiliated with S-Game. Use at your own risk, keep the backup.
 
 键位增强使用 x64 UE4SS，需要最新版 [Microsoft Visual C++ v14 x64 运行库](https://aka.ms/vc14/vc_redist.x64.exe)。启用和更新前会检查实际依赖，缺失或过旧时提供修复提示；普通改键、预设和离线编辑不需要它。
 
-![PBZKeyForge 1.3.2 键位增强与独立方案](assets/screenshots/1.3.2/enhancement-main-zh-Hans.png)
+![PBZKeyForge 1.3.3 键位增强与独立方案](assets/screenshots/1.3.3/enhancement-main-zh-Hans.png)
 
-![PBZKeyForge 1.3.2 影之武装额外动作](assets/screenshots/1.3.2/enhancement-actions-zh-Hans.png)
+![PBZKeyForge 1.3.3 影之武装额外动作](assets/screenshots/1.3.3/enhancement-actions-zh-Hans.png)
 
 ![PBZKeyForge 1.3.2 逐绑定战斗设置](assets/screenshots/1.3.2/enhancement-tuning-zh-Hans.png)
 
-[中英文功能截图](assets/screenshots/1.3.2/README.md)
+[中英文功能截图](assets/screenshots/1.3.3/README.md)
 
 ### 为什么需要它
 
@@ -242,7 +246,7 @@ Not affiliated with S-Game. Use at your own risk, keep the backup.
 - 切换方案会重新读取磁盘最新数据；“刷新”保留未应用草稿，同一绑定被双方修改时需选择保留哪一项。键鼠和手柄草稿均按方案保存，只应用当前编辑方案，底栏显示此次范围。
 - 编辑非当前方案后，勾选“设为游戏当前方案”再“应用更改”即可启用；不勾选可只保存键位。连续选择快速配置会替换上一次预览，手动编辑后保留为自定义；“更多 → 全部恢复默认”先预览全部方案的键鼠和手柄重置，再统一应用。游戏运行时会单独提示并禁用应用，仍可编辑草稿。手柄记录按 `ProfileId` 匹配，`Family` 相同也不会顺带改动其他方案。
 - 方案启用只修改同目录 `PBZSharedSetting.sav` 的 `KeyBindingScheme` 字段，先在游戏目录外备份，再认证回读校验。需完全退出游戏，并能找到支持版本的 Steam 游戏程序。`EnhancedInputUserSettings.sav` 内的方案标识不决定游戏选择哪个方案。
-- 同时支持 Steam 首发构建（`CL-301524`）和 1.0302256 补丁（`CL-302256`），分别处理影之武装槽位规则，保留两版方案启用路径。后续构建保持密钥派生指令与 PBZS 格式时，可从本地程序自动定位并认证；首次发现放在后台完成。交互改键位于“动作视图 → 对话/交互”，也可在“按键视图”点击 E / B / 圆圈。已有预设与分享码继续兼容。详见[版本依据与验证范围](docs/game-version-compatibility.md)。无法解析或认证时拒绝写入。
+- 识别 Steam 首发构建（`CL-301524`）、1.0302256（`CL-302256`）和 1.0304629（`CL-304629`）的原厂键位与方案设置。后续构建保持密钥派生指令与 PBZS 格式时，可从本地程序自动定位并认证；首次发现放在后台完成。交互改键位于“动作视图 → 对话/交互”，也可在“按键视图”点击 E / B / 圆圈。已有预设与分享码继续兼容。详见[版本依据与验证范围](docs/game-version-compatibility.md)。无法解析或认证时拒绝写入。
 
 ### 从源码构建
 

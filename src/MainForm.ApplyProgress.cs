@@ -179,8 +179,8 @@ namespace PBZKeyForge
             lblStatus.Text = I18n.Str("editor.applying");
             try
             {
-                if (keyEnhancement.Enabled && !keyEnhancementUninstall && keyEnhancementInstallation != null && !keyEnhancementBaseline.Enabled
-                    && await Task.Run(() => keyEnhancementInstallation.ReadLoaderState() == KeyEnhancementLoaderState.Missing))
+                if (keyEnhancement.Enabled && !keyEnhancementUninstall && keyEnhancementInstallation != null
+                    && (!keyEnhancementBaseline.Enabled || keyEnhancementRepair))
                 {
                     if (EditorSession.IsGameRunning) throw new InvalidOperationException(I18n.Str("mod.running"));
                     if (!await CheckRuntimeUpdate(false)) return false;

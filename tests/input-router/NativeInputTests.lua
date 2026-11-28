@@ -719,6 +719,50 @@ test("only the registered photo input enters the scheduler", function()
     end
 end)
 
+test("current game photo and shadow weapon triggers retain native ownership", function()
+    local photoPath = "/PBZInput/InputActions/IA_TakePhoto"
+    local weaponPath = "/SGameCombatSystem/Weapon/Input/IA_ChangeShachiWeapon"
+    local config = {unified_native=true,native_actions={photoPath,weaponPath}}
+    local backend, native, state = fixture(config)
+    local photo = object(photoPath .. ".IA_TakePhoto")
+    local hold = object("/Trigger.Hold",{HoldTimeThreshold=.5})
+    photo.Triggers = array({hold})
+    local weapon = object(weaponPath .. ".IA_ChangeShachiWeapon")
+    local release = object("/Trigger.ReleaseUnlessPhotoHold")
+    function release:GetClass() return "PBZInputTriggerReleasedUnlessPhotoHold" end
+    state.rows = {mapping(photo,"P"), mapping(photo,"Gamepad_DPad_Right"),
+        mapping(weapon,"Gamepad_DPad_Right",{release})}
+    for index = 1, 2 do
+        state.rows[index].SettingBehavior = 1
+        state.rows[index].PlayerMappableKeySettings = object("/Settings.Photo",{Name=FName("IA_PhotoMode")})
+    end
+    state.rows[3].SettingBehavior = 1
+    state.rows[3].PlayerMappableKeySettings = object("/Settings.ShadowArm",{Name=FName("IA_SwitchShadowArm")})
+    native:prepare()
+    for index, source in ipairs(state.rows) do
+        check(native.coverage[index].owner == "uncovered", "current game trigger was claimed without cancellation support")
+        check(key(source) == (index == 1 and "P" or "Gamepad_DPad_Right"), "current game trigger lost its native key")
+    end
+    check(#backend.dynamic_config.bindings == 0, "unsupported current game triggers entered the scheduler")
+
+    backend.config.native_bindings = {
+        {["function"]="IA_PhotoMode",device="keyboard",keys={"F8"},actions={photoPath}},
+        {["function"]="IA_PhotoMode",device="gamepad",keys={"Gamepad_DPad_Down"},actions={photoPath}},
+        {["function"]="IA_SwitchShadowArm",device="gamepad",keys={"Gamepad_DPad_Down"},actions={weaponPath}}
+    }
+    native:prepare()
+    check(key(state.rows[1]) == "F8", "photo keyboard remap did not reach the native row")
+    check(key(state.rows[2]) == "Gamepad_DPad_Down" and key(state.rows[3]) == "Gamepad_DPad_Down",
+        "shared controller shortcut was not moved on both native rows")
+    check(photo.Triggers[1] == hold and state.rows[3].Triggers[1] == release,
+        "native remaps replaced the photo or weapon trigger")
+    check(#backend.dynamic_config.bindings == 0, "remapped native triggers entered the scheduler")
+
+    native:restore()
+    check(key(state.rows[1]) == "P" and key(state.rows[2]) == "Gamepad_DPad_Right"
+        and key(state.rows[3]) == "Gamepad_DPad_Right", "native shortcut restoration lost an original key")
+end)
+
 test("captured factory inputs request recovery only for combat and movement", function()
     stress_gc=false
     local photo="/PBZInput/InputActions/IA_TakePhoto"

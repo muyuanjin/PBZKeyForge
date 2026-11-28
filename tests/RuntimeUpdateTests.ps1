@@ -11,6 +11,9 @@ $taskConfig = Join-Path $taskSandbox 'ue4ss-sources.json'
 $taskSources = Get-Content -LiteralPath $taskConfig -Raw -Encoding UTF8 | ConvertFrom-Json
 $taskSources.Api = 'https://github.example.invalid/releases'
 $taskSources.Game.Api = 'https://steam.example.invalid/info'
+$taskSources.Game.ReviewedUe4ssAssetId = $taskSources.Bundled.AssetId
+$taskSources.Game.ReviewedUe4ssUpdated = $taskSources.Bundled.Updated
+$taskSources.Game.ReviewedUe4ssDigest = $taskSources.Bundled.Digest
 $taskSources | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $taskConfig -Encoding UTF8
 $taskOriginal = [IO.File]::ReadAllText($taskConfig)
 $taskGame = Join-Path $taskOutput 'library\steamapps\common\PBZ'

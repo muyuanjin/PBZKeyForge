@@ -1,5 +1,5 @@
 [color=#e8b96a][b]YOUR CONTROLS, MORE MOVES, SMOOTHER KEY ENHANCEMENT[/b][/color]
-Build the keyboard or controller layout you want: combine attack and guard on one key, bind extra weapon moves independently, and choose how each move behaves. Version 1.3.2 makes the move catalog easier to explore with multi-term search, exact shared names and attack coefficients. Ordinary shared-key editing needs no runtime loader.
+Build the keyboard or controller layout you want: combine attack and guard on one key, bind extra weapon moves independently, and choose how each move behaves. Search the move catalog by several terms and adjust startup, attack and recovery timing for individual bindings. Ordinary shared-key editing needs no runtime loader.
 
 Windows editor with ordinary save editing and optional Key Enhancement. Ordinary bindings need no loader; Key Enhancement includes the pinned Kintaro PBZ UE4SS runtime. Open source; release downloads are built and uploaded by GitHub Actions.
 
@@ -12,6 +12,8 @@ Windows editor with ordinary save editing and optional Key Enhancement. Ordinary
 [*][b]Presets-only download:[/b] choose one file using PRESETS.md, copy it over EnhancedInputUserSettings.sav, then select [b]Custom 1[/b] in game. This replaces your saved layouts; use the editor when you want to keep and combine existing custom settings. The presets-only archive contains no executable or gameplay mod.
 [/list]
 The editor remembers the last opened save and follows Steam's installation records to find the game. Switching schemes reads the latest settings. Refresh preserves drafts and asks you to resolve conflicting changes. Both editing views share the same draft; switching views does not save it.
+
+To upgrade, open [b]More → About and updates[/b], choose [b]Check for updates[/b] and update the application. Close the game, reopen the editor and use [b]Update enhancement mod[/b], then restart the game. The installer checks for a newer PBZ UE4SS package and preserves existing settings and other Mods. Users remaining on an older game version can download 1.3.2 from the previous files or GitHub Releases.
 
 [b]No game or save yet?[/b] The editor opens an offline scheme with built-in factory bindings. Keyboard/mouse, Xbox and PlayStation are available even if no controller has ever been connected. Choose Controller, then Xbox or PlayStation to edit each family independently. Use [b]Save as preset[/b] in the scheme bar, share through Preset manager, or use [b]Export game bindings[/b] in the footer to create a .sav file. You can also start with [b]More → New offline scheme[/b]. Open your own save when you want to apply directly to the game.
 
@@ -100,13 +102,13 @@ The [b]Perfect guard: no rapid-click penalty[/b] option is [b]off by default[/b]
 The embedded patch changes one cooldown value in each of five difficulty configuration assets and preserves the game's combat scripts. It installs in its own Paks/~mods/PBZKeyForge_PerfectDeflectNoRapidClickPenalty folder without replacing original game containers or saves. [b]Exit the game before enabling or disabling it.[/b] Uncheck the option and apply to remove it and restore the original rules. The presets-only archive does not include this mod.
 
 [color=#e8b96a][b]COMPATIBILITY AND UNINSTALL[/b][/color]
-Windows 10/11, Steam launch build [b]CL-301524[/b] and patch [b]1.0302256 / CL-302256[/b]. Keyboard/mouse and controller bindings use the installed build's slot rules, including Phantom Edge's changed slots in 1.0302256. Existing preset layouts and PBZ2 share codes keep the same baseline. Compatible later-build scheme settings can be discovered and authenticated locally in the background; later input-rule changes may still need an update.
+Windows 10/11 and Steam [b]1.0304629 / CL-304629[/b]. The editor recognizes the updated input defaults, photo-mode binding and execution hold input. Existing preset layouts and PBZ2 share codes keep the same baseline. Users remaining on an older game version can download 1.3.2.
 
 Restore your save backup to remove ordinary binding changes, or preview and apply [b]More → Restore all defaults[/b]. Disable Key Enhancement and apply with the game closed to stop its runtime; use its [b]•••[/b] menu for full uninstall. Configuration is retained outside the Mod folder for later use. Shared loaders and other Mods are preserved. Remove the perfect-guard option separately by unchecking it and applying with the game closed.
 
 [color=#e8b96a][b]KNOWN LIMITS[/b][/color]
 The optional gameplay patch uses Steam 1.0302256 difficulty assets and conflicts with mods replacing the same assets. A new game patch may require an updated mod.
-Key Enhancement targets Steam CL-302256 with UE4SS v3.0.1-1195-g1ceefac8 and requires Microsoft Visual C++ v14 x64. The editor checks its dependencies before installation. Combat behavior may conflict with Mods changing the same inputs or abilities. Attack coefficients and timeline nodes describe referenced move resources, not final per-hit health damage or guaranteed hit counts. Automated tests cover input routing and recovery; they do not establish in-game FPS or every move's combat behavior.
+Key Enhancement includes Kintaro PBZ UE4SS 4.0 and requires Microsoft Visual C++ v14 x64. Short in-game checks confirmed live configuration updates, movement and menu response to automated keyboard input. Execution hold, Slithering Sword hold behavior, physical-controller combat and photo activation still need gameplay verification. Photo mode's action-level hold and the controller weapon-switch trigger are handled by the game. Key Enhancement photo mode supports one active keyboard binding. Adding a second is rejected, although the editor can still show extra capacity. Input files regenerated through the updated game's binding screen have not been verified. Combat behavior may conflict with Mods changing the same inputs or abilities. Attack coefficients and timeline nodes describe referenced move resources, not final per-hit health damage or guaranteed hit counts.
 
 [color=#e8b96a][b]SOURCE AND BUILDS[/b][/color]
 [url=https://github.com/muyuanjin/PBZKeyForge]Source, documentation and issues[/url] · [url=https://github.com/muyuanjin/PBZKeyForge/releases]Version downloads and update notes[/url]

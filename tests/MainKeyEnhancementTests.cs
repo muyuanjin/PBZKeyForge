@@ -244,9 +244,11 @@ public static class MainKeyEnhancementTests
                         Check(toggle.Checked && Pending(form) && apply.Enabled && !form.Session.HasChanges, "Enabling did not stage a key-enhancement-only draft.");
                         Check(!Directory.Exists(installation.InstallDirectory) && !File.Exists(Path.Combine(runtime, "dwmapi.dll")), "Toggling installed files before Apply.");
                         Configuration(form).Rules.Add(Rule()); form.RenderSession();
+                        string originalScheme = Configuration(form).SelectedSchemeId;
                         string staged = Configuration(form).ToJson();
                         form.SelectProfile(form.Session.Profiles.Last()); form.RefreshFromDisk();
-                        Check(Configuration(form).ToJson() == staged && toggle.Checked, "Switching schemes or refreshing lost global key enhancement rules.");
+                        form.SelectProfile(originalScheme);
+                        Check(Configuration(form).ToJson() == staged && toggle.Checked, "Switching schemes or refreshing lost the original scheme's key enhancement rules.");
                         Shot(form, output, "main-pending");
                         form.Session.SetKeyboard("IA_Jump", 0, "F7");
                         Configuration(form).CustomFunctions.Add(new KeyEnhancementOutput { Id = "reset-property", Name = "reset fixture", Kind = "property", Property = "bFlag", Value = true });
@@ -266,6 +268,10 @@ public static class MainKeyEnhancementTests
                         Field<Button>(form, "btnUndo").PerformClick(); Application.DoEvents();
                         Check(!Field<bool>(form, "keyEnhancementUninstall") && Configuration(form).ToJson() == beforeReset && toggle.Checked,
                             "Undo uninstall did not restore the preceding enhancement draft.");
+                        Field<Button>(form, "btnUndo").PerformClick(); Application.DoEvents();
+                        Check(toggle.Checked && Configuration(form).Rules.Count == 0, "Undo did not restore the enabled scheme before the rule was added.");
+                        Field<Button>(form, "btnUndo").PerformClick(); Application.DoEvents();
+                        Check(toggle.Checked && Configuration(form).Rules.Count == 1, "Undo did not restore the earlier scheme selection.");
                         Field<Button>(form, "btnUndo").PerformClick(); Application.DoEvents();
                         Check(!toggle.Checked && !Pending(form) && Configuration(form).Rules.Count == 0 && !apply.Enabled, "Undo did not restore the saved key enhancement configuration.");
                         Toggle(toggle); Configuration(form).Rules.Add(Rule()); form.RenderSession();
@@ -316,6 +322,24 @@ public static class MainKeyEnhancementTests
                         Configuration(form).CustomLua = "\n";
                         form.RenderSession(); Apply(form);
                         Check(repeatedUpdateChecks == 0 && !Pending(form), "Editing installed bindings must not wait for an online runtime check.");
+                        File.Delete(Path.Combine(installation.InstallDirectory, @"Scripts\main.lua"));
+                        form.RefreshFromDisk(); form.RenderSession();
+                        Check(Field<bool>(form, "keyEnhancementRepair"), "Missing managed script did not stage an enhancement update.");
+                        typeof(MainForm).GetField("ue4ssReleaseCheck", Fields).SetValue(form, (Func<Ue4ssRelease>)(() => newerRelease));
+                        bool repairUpdateOffered = false;
+                        using (var skipRepairUpdate = new System.Windows.Forms.Timer { Interval = 50 })
+                        {
+                            skipRepairUpdate.Tick += delegate {
+                                var dialog = Application.OpenForms.Cast<Form>().FirstOrDefault(window => window.GetType().Name == "Ue4ssUpdateDialog");
+                                if (dialog == null) return;
+                                repairUpdateOffered = true; skipRepairUpdate.Stop();
+                                All(dialog).OfType<Button>().First(button => button.Name == "skipUpdate").PerformClick();
+                            };
+                            skipRepairUpdate.Start(); Apply(form);
+                        }
+                        Check(repairUpdateOffered && installation.ReadState() == KeyEnhancementInstallState.Enabled && !Pending(form),
+                            "Updating the enhancement mod did not offer a newer UE4SS and complete when declined.");
+                        typeof(MainForm).GetField("ue4ssReleaseCheck", Fields).SetValue(form, (Func<Ue4ssRelease>)(() => Ue4ssRelease.Bundled));
                         Toggle(toggle);
                         string foreign = Path.Combine(installation.InstallDirectory, "foreign.txt"); File.WriteAllText(foreign, "preserve");
                         form.Session.SetKeyboard("IA_Interact", 0, "F9"); form.RenderSession();
@@ -331,13 +355,19 @@ public static class MainKeyEnhancementTests
                             && File.Exists(installation.ConfigurationPath) && installation.LoaderSuspended, "Disable did not retain configuration and suspend the standalone loader: "
                             + installation.ReadState() + "; pending=" + Pending(form) + "; " + Field<Label>(form, "lblStatus").Text);
                         Check(committed.SequenceEqual(File.ReadAllBytes(save)) && committedTime == File.GetLastWriteTimeUtc(save), "Retry rewrote an already committed input save.");
-                        Check(Configuration(form).Rules.Count == 1, "Disable discarded saved rules.");
+                        Check(Configuration(form).Schemes.Single(scheme => scheme.Id == Configuration(form).SelectedSchemeId).Rules.Count == 1,
+                            "Disable discarded saved rules.");
                         File.WriteAllText(Path.Combine(installation.InstallDirectory, "enabled.txt"), ""); form.RefreshFromDisk();
                         Check(!toggle.Checked && !Pending(form) && !apply.Enabled, "A disabled incomplete installation staged an unsolicited repair.");
+                        int enableUpdateChecks = 0;
+                        typeof(MainForm).GetField("ue4ssReleaseCheck", Fields).SetValue(form, (Func<Ue4ssRelease>)(() => {
+                            enableUpdateChecks++; return Ue4ssRelease.Bundled;
+                        }));
                         Toggle(toggle);
                         Check(Pending(form) && apply.Enabled, "Explicitly enabling an incomplete installation did not allow repair.");
                         Apply(form);
-                        Check(installation.ReadState() == KeyEnhancementInstallState.Enabled && !Pending(form), "Explicit enable did not repair the installation.");
+                        Check(enableUpdateChecks == 1 && installation.ReadState() == KeyEnhancementInstallState.Enabled && !Pending(form),
+                            "Explicit enable did not check the existing loader and repair the installation.");
                         Toggle(toggle); Apply(form);
                         Check(!File.Exists(Path.Combine(installation.InstallDirectory, "enabled.txt")) && !Pending(form), "Explicit disable left its activation marker.");
                         Field<Button>(form, "btnKeyEnhancementMore").PerformClick(); Application.DoEvents();

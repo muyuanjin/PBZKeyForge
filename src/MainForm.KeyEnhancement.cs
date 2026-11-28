@@ -90,16 +90,20 @@ namespace PBZKeyForge
                 available = Math.Max(1, available - (int)(28 * scale));
                 int gap = (int)(6 * scale);
                 int badgeWidth = TextRenderer.MeasureText(e.Graphics, I18n.Str("mod.badge"), badgeFont).Width + (int)(8 * scale);
-                int titleWidth = Math.Min(TextRenderer.MeasureText(e.Graphics, I18n.Str("enhancement.title"), title).Width,
-                    Math.Max(1, available - badgeWidth - gap));
+                int measuredTitleWidth = TextRenderer.MeasureText(e.Graphics, I18n.Str("enhancement.title"), title).Width;
+                bool showBadge = measuredTitleWidth + gap + badgeWidth <= available;
+                int titleWidth = Math.Min(measuredTitleWidth, available);
                 var badge = new Rectangle(left + titleWidth + gap, (int)(7 * scale), badgeWidth, (int)(18 * scale));
                 TextRenderer.DrawText(e.Graphics, I18n.Str("enhancement.title"), title,
                     new Rectangle(left, (int)(4 * scale), titleWidth, (int)(24 * scale)), Toggle.Checked ? EditorTheme.KeyEnhancement : EditorTheme.Muted,
                     TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter);
-                using (var shape = EditorArtwork.Rounded(badge, 3 * scale))
-                using (var pen = new Pen(Color.FromArgb(90, EditorTheme.KeyEnhancement))) e.Graphics.DrawPath(pen, shape);
-                TextRenderer.DrawText(e.Graphics, I18n.Str("mod.badge"), badgeFont, badge, EditorTheme.KeyEnhancement,
-                    TextFormatFlags.SingleLine | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                if (showBadge)
+                {
+                    using (var shape = EditorArtwork.Rounded(badge, 3 * scale))
+                    using (var pen = new Pen(Color.FromArgb(90, EditorTheme.KeyEnhancement))) e.Graphics.DrawPath(pen, shape);
+                    TextRenderer.DrawText(e.Graphics, I18n.Str("mod.badge"), badgeFont, badge, EditorTheme.KeyEnhancement,
+                        TextFormatFlags.SingleLine | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                }
             }
             if (!Compact) using (var detail = new Font(Font.FontFamily, 8.5f))
                 TextRenderer.DrawText(e.Graphics, Status, detail,

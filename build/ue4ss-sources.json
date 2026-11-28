@@ -1,10 +1,10 @@
 {
     "Game":  {
                  "SteamAppId":  "4115450",
-                 "ReviewedSteamBuildId":  "26367565",
-                 "ReviewedUe4ssAssetId":  "697433243",
-                 "ReviewedUe4ssUpdated":  "2026-11-01T05:34:26Z",
-                 "ReviewedUe4ssDigest":  "sha256:0b6b7f9430502c1fbeadb09740e586063dce42fe4f7d7a3ee7be51c9bd6ca304",
+                 "ReviewedSteamBuildId":  "26936481",
+                 "ReviewedUe4ssAssetId":  "741668054",
+                 "ReviewedUe4ssUpdated":  "2026-11-13T00:38:23Z",
+                 "ReviewedUe4ssDigest":  "sha256:7d7fae124c8c0e26861382e084a663702bea3f401b3ba8d90bd970b0381abf48",
                  "Api":  "https://api.steamcmd.net/v1/info/4115450"
              },
     "Bundled":  {

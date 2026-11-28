@@ -1,9 +1,12 @@
 [center][size=5][color=#e8b96a][b]Supported game versions[/b][/color][/size]
-[color=#1e84cc][b]Steam CL-301524 and 1.0302256 / CL-302256 ✅[/b][/color] · Windows 10/11[/center][center]
+[color=#1e84cc][b]Steam 1.0304629 / CL-304629[/b][/color] · Windows 10/11[/center][center]
 If something doesn't work, please post your tool version, device/layout and a screenshot.
 
 [b]Close the game for ordinary save edits, Mod installation and runtime updates. Connected Key Enhancement bindings support live editing. Applying or resetting bindings in the game's own binding screen will overwrite your layout.
 [/b][/center][center][size=5][color=#e8b96a][b]Changelog[/b][/color][/size][/center]
+[center][color=#1e84cc][b]V1.3.3[/b][/color]
+Added 1.0304629 input defaults, photo-mode binding and execution hold input. Adjust startup, attack and recovery independently and bind individual Lady's Fan mark bursts. Enabling or updating Key Enhancement checks for a newer PBZ UE4SS package. Short in-game checks confirmed live updates, keyboard movement and menus. See Known limits for gameplay verification coverage and photo-binding capacity. For an older game version, 1.3.2 remains available.
+
 [center][color=#1e84cc][b]V1.3.2[/b][/color]
 Move search accepts separate weapon, move, upgrade or technical terms in any order, and each shared official name is selectable on its own. Added attack coefficients, poise, conditional ranges and timeline attack nodes to the action table. Preset loads now show a content and impact review; inactive-scheme edits, stance eligibility and runtime session recovery are more reliable.
 
