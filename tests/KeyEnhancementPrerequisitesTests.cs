@@ -90,16 +90,10 @@ public static class KeyEnhancementPrerequisitesTests
                 return 0;
             }
 
-            var files = new Dictionary<string, byte[]>();
-            using (var stream = typeof(Ue4ssRelease).Assembly.GetManifestResourceStream("PBZKeyForge.KeyEnhancement.runtime.zip"))
-            using (var zip = new ZipArchive(stream, ZipArchiveMode.Read))
-                foreach (var entry in zip.Entries)
-                {
-                    const string prefix = "runtime/platform/steam/";
-                    if (!entry.FullName.StartsWith(prefix) || entry.FullName.Contains("/Mods/")) continue;
-                    using (var input = entry.Open()) using (var buffer = new MemoryStream())
-                    { input.CopyTo(buffer); files.Add(entry.FullName.Substring(prefix.Length), buffer.ToArray()); }
-                }
+            string bundle = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"key-enhancement-runtime\runtime\platform\steam");
+            var files = Directory.EnumerateFiles(bundle, "*", SearchOption.AllDirectories)
+                .Where(path => !path.Substring(bundle.Length).StartsWith(@"\ue4ss\Mods\"))
+                .ToDictionary(path => path.Substring(bundle.Length + 1).Replace('\\', '/'), File.ReadAllBytes);
 
             const string crt = "MSVCP140_CODECVT_IDS.dll", missing = "MSVCP140_PBZ_MISSING.dll";
             string library = Path.Combine(runtime, @"ue4ss\UE4SS.dll");

@@ -17,7 +17,9 @@ namespace PBZKeyForge
             if (args.Length > 0)
             {
                 string cmd = args[0];
+#if !NEXUS_RELEASE
                 if (cmd == "--finish-update" && args.Length == 2) return ApplicationUpdate.Finish(args[1]);
+#endif
                 if (cmd == "--gui" && args.Length > 1)
                 {
                     Application.EnableVisualStyles();

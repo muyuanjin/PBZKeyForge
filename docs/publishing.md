@@ -24,12 +24,14 @@ $previous = '1.3.1'
 
 This captures eight full enhancement views and five English feature illustrations. The executable's actual version must match. Inspect readability, languages and privacy, then update `docs/nexus-description.bbcode.txt`, `docs/nexus-short-description.txt` and the existing changelog in `docs/nexus-pinned-post.bbcode.txt`. The body keeps new-user order: value, installation, ordinary editing and presets, enhancement and removal. Keep at most eight illustrations; the current body uses six. Leave the previous image URLs in the body until the publisher replaces them. The new manifest is `docs/nexus-media-<version>.json`; it starts with empty URLs and must not be recreated over upload checkpoints.
 
-4. Commit only the authorized release files. Inspect every outgoing commit/file version and packaged artifacts before pushing:
+4. Build the offline Nexus edition with `build/build.ps1 -Nexus -OutputDir dist/release-<version>/nexus`. Generate presets and use `build/package-release.ps1` to create the same archive layout as CI. Scan the generated ZIPs with archive scanning enabled. Check that the shared UE4SS runtime and Lua files are visible in each full archive. Commit only authorized release files and inspect outgoing content before pushing:
 
 ```powershell
 python build/check-release-privacy.py --base origin/main `
   --artifact "dist/release-$version/app/PBZKeyForge.exe" `
   --artifact "dist/release-$version/app/PBZKeyForge-cli.exe" `
+  --artifact "dist/release-$version/nexus/PBZKeyForge.exe" `
+  --artifact "dist/release-$version/nexus/PBZKeyForge-cli.exe" `
   --artifact "dist/release-$version/app/key-enhancement-runtime.zip" `
   --report "dist/publishing/$version/privacy.json"
 ```
@@ -42,11 +44,18 @@ git tag -a "v$version" -m "PBZKeyForge $version"
 git push origin "v$version"
 ```
 
-5. Monitor the exact GitHub Release run. It builds both archives and requires `roundtrip=IDENTICAL`, preset/package checks and current runtime compatibility. Do not dispatch it again because a build is still running. Confirm a public final release with both nonempty assets:
+5. Monitor the exact GitHub Release run. It builds a portable archive, an offline Nexus archive and a presets-only archive, then attaches them to a draft release. Download the actual draft ZIPs and scan with archive scanning enabled. Publish the draft after review and verify the three public archives:
 
 ```powershell
+gh release download "v$version" --repo muyuanjin/PBZKeyForge --pattern '*.zip' --dir "dist/release-$version/final"
+$archives = (Resolve-Path "dist/release-$version/final").Path
+& $emsisoftScanner "/f=$archives" /a /cloud=0 /logClean
+if ($LASTEXITCODE -ne 0) { throw 'Review the archive scan before publishing.' }
+gh release edit "v$version" --repo muyuanjin/PBZKeyForge --draft=false
 gh release view "v$version" --repo muyuanjin/PBZKeyForge --json url,isDraft,isPrerelease,assets
 ```
+
+Set `$emsisoftScanner` to the local path of the updated Emsisoft command-line scanner.
 
 6. Read browser-skill, run its daemon/status/browser discovery and select the intended logged-in instance. Run the prepared release's file publication and complete Nexus update with one command:
 
@@ -68,7 +77,7 @@ python tests/PublishingTests.py
 powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File tests/PublishingWindowsTests.ps1
 ```
 
-Re-running `finish` reuses public files and image URLs. It never automatically reruns a failed or uncertain upload. For a dispatch without a returned run ID, find its `Nexus v<version> / <category>` run and inspect Files. An upload that already reached Nexus must be reused even if a later workflow step failed. The old upload Action may have a generic run title; the public Files tab remains authoritative.
+Re-running `finish` reuses existing files and image URLs. A quarantined or unavailable file stops the stage and keeps its existing entry. The `verify` report records whether the public download controls are present. Complete the download check by downloading the full and presets-only packages as a regular player. For a dispatch without a returned run ID, find its `Nexus v<version> / <category>` run and inspect Files before retrying.
 
 `pending_upload` records one source key and the complete pre-upload URL set before clicking Add image(s). On resume, one new URL is adopted and saved before title work. If zero or several candidates remain, inspect the picker and Media; assign the verified URL to that item's `url` and remove `pending_upload` only after resolving its external effect. Never clear it just to force another upload. If no upload occurred, confirm that on the website before clearing the record. Unknown gallery images are not automatically deleted.
 

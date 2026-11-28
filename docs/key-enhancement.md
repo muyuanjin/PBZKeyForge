@@ -154,11 +154,11 @@
 
 ## 程序更新与项目
 
-“更多 → 关于与更新”提供 [项目](https://github.com/muyuanjin/PBZKeyForge)、[Nexus Mods](https://www.nexusmods.com/phantombladezero/mods/402)、[Kintaro UE4SS](https://github.com/KintaroModding/ue4ss) 和 [UE4SS 上游](https://github.com/UE4SS-RE/RE-UE4SS) 链接与致谢。检查正式版本后可自动下载并重启更新 GUI、CLI 和文档；原程序备份保留在程序数据目录，替换失败会恢复已替换文件。自动更新失败可选择 GitHub 或 Nexus Mods 手动下载完整包。存档、预设、偏好和游戏 Mod 配置保持原位，程序更新不代替下方的 UE4SS 更新。
+“更多 → 关于与更新”提供项目与 UE4SS 的发布入口。Nexus 版在浏览器打开下载页，手动解压完整包。GitHub 便携版可以检查正式版本并下载，安装时一起更新 GUI、CLI、运行时和文档。替换失败会恢复已替换文件。从 1.3.3 或更早版本升级时，请退出程序并完整解压一次，备份直接改过的随包预设。程序解压完成后，单独应用增强模组更新。
 
 ## 构建依赖
 
-本地构建与 GitHub Actions 均使用 `build/ue4ss-sources.json` 中 `Bundled` 固定的 KintaroModding/ue4ss PBZ 发布包，下载后嵌入程序。仓库不保存加载器二进制。缓存位于 `%LOCALAPPDATA%\PBZKeyForge\cache\ue4ss-build`，按资源编号与更新时间命名；命中有效缓存时不访问网络，未命中时只下载固定版本，失败则终止构建。Actions 同样缓存该目录。Actions 使用 `GITHUB_TOKEN`，本地公开下载不需要凭据。
+本地构建与 GitHub Actions 均使用 `build/ue4ss-sources.json` 中 `Bundled` 固定的 KintaroModding/ue4ss PBZ 发布包。发布包内的 `key-enhancement-runtime` 目录包含实际文件与来源信息，两份 EXE 共享该目录。缓存位于 `%LOCALAPPDATA%\PBZKeyForge\cache\ue4ss-build`，按资源编号与更新时间命名。命中有效缓存时离线构建，未命中时下载固定版本。Actions 同样缓存该目录。
 
 维护者可显式更新构建使用的版本：
 
@@ -186,9 +186,11 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File build\download-ue4ss.ps1
 
 ## UE4SS 更新
 
-首次开启键位增强且尚未安装加载器时，“应用更改”会先检查最新 PBZ 发行包。日常修改绑定直接使用已安装的运行时；需要更新时，通过键位增强旁的“…”主动检查。发现新版会显示当前版本、目标版本并询问是否更新；无法识别已有版本时明确显示为未识别，由玩家选择是否改用 Kintaro。选择“暂不更新”继续使用原版本。检查失败时可以使用原有或内嵌版本继续、选择本地 ZIP，或取消此次应用。关闭、卸载和纯离线导出不要求检查更新。
+退出游戏后点击“更新增强模组”。如果当前 UE4SS 较旧或无法识别，弹窗会显示当前版本和随包版本。选择“一并升级 UE4SS”可离线安装随包版本，再更新增强模组。也可以选择“仅更新增强模组”，并勾选“本版本不再提醒”。游戏构建、已装 UE4SS 或随包版本变化后会重新判断是否提示。
 
-自动下载依次尝试 GitHub、`ghfast.top`、`gh-proxy.com`，可复用已经下载的对应发行包。发布信息通过 GitHub API 获取，失败后尝试代理 API。线路是公共服务，无法保证所有地区与运营商均能连接；也可打开发布页自行下载 PBZ 版 ZIP，再用“选择本地 ZIP…”导入。
+Nexus 版首次启用时使用随包运行时。需要切换版本时，通过键位增强旁的“…”打开 UE4SS 下载页面，随后导入适配 PBZ 的 ZIP。GitHub 便携版启用时会查询最新 PBZ 发行包，也可从该菜单主动查询。发现新版本会显示当前和目标版本。查询失败时可继续使用原有或随包版本、导入本地 ZIP，或取消本次应用。
+
+GitHub 便携版自动下载依次尝试 GitHub、`ghfast.top`、`gh-proxy.com`，可复用已经下载的对应发行包。发布信息通过 GitHub API 获取，失败后尝试代理 API。也可打开发布页下载 PBZ 版 ZIP，再用“选择本地 ZIP…”导入。
 
 更新只替换加载器核心文件；本工具安装且未改动的配套文件随包更新。已有 `Mods`、启用列表、`UE4SS-settings.ini`、第三方签名及其他自定义文件保留。原加载器及本工具的归属记录备份到程序备份目录，替换失败会回滚。第三方加载器必须经玩家确认才会替换，其文件不会因此变成本工具卸载时可删除的文件。
 

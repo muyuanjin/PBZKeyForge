@@ -5,7 +5,8 @@
 #>
 param(
     [string]$Configuration = "Release",
-    [string]$OutputDir = "$PSScriptRoot\..\dist"
+    [string]$OutputDir = "$PSScriptRoot\..\dist",
+    [switch]$Nexus
 )
 
 $ErrorActionPreference = "Stop"
@@ -25,6 +26,13 @@ if (-not $csc) { throw "csc.exe (.NET Framework 4.x) not found." }
 New-Item -ItemType Directory -Path $OutputDir -Force | Out-Null
 
 $sources = @(Get-ChildItem $src -Filter *.cs | ForEach-Object { $_.FullName })
+$distributionArgs = @()
+$cliSymbols = 'CLI'
+if ($Nexus) {
+    $sources = @($sources | Where-Object { [IO.Path]::GetFileName($_) -ne 'ApplicationUpdate.cs' })
+    $distributionArgs += '/define:NEXUS_RELEASE'
+    $cliSymbols += ';NEXUS_RELEASE'
+}
 $refs = @("/r:System.dll", "/r:System.Core.dll", "/r:System.Windows.Forms.dll", "/r:System.Drawing.dll", "/r:System.Web.Extensions.dll", "/r:System.IO.Compression.dll")
 $protobuf = Join-Path $root "third_party\protobuf-net\protobuf-net.dll"
 $refs += "/r:$protobuf"
@@ -50,8 +58,18 @@ foreach ($extension in @("pak", "utoc", "ucas")) {
 }
 $artworkArgs += "/resource:$root\assets\perfect-deflect-no-rapid-click-penalty\layout.json,PBZKeyForge.PerfectDeflectNoRapidClickPenalty.json"
 & "$PSScriptRoot\make-key-enhancement-runtime.ps1" -Output "$OutputDir\key-enhancement-runtime.zip"
-$artworkArgs += "/resource:$OutputDir\key-enhancement-runtime.zip,PBZKeyForge.KeyEnhancement.runtime.zip"
-$artworkArgs += "/resource:$PSScriptRoot\ue4ss-sources.json,PBZKeyForge.UE4SS.sources.json"
+$runtimeOutput = Join-Path (Resolve-Path -LiteralPath $OutputDir).Path 'key-enhancement-runtime'
+if (Test-Path -LiteralPath $runtimeOutput) {
+    $existingRuntime = (Resolve-Path -LiteralPath $runtimeOutput).Path
+    if ($existingRuntime -ne $runtimeOutput) { throw "Unexpected runtime output path: $existingRuntime" }
+    Remove-Item -LiteralPath $existingRuntime -Recurse -Force
+}
+Expand-Archive -LiteralPath "$OutputDir\key-enhancement-runtime.zip" -DestinationPath $runtimeOutput
+$steamRuntime = Join-Path $runtimeOutput 'runtime\platform\steam'
+Get-ChildItem -LiteralPath $steamRuntime -File -Recurse |
+    ForEach-Object { $_.FullName.Substring($steamRuntime.Length + 1).Replace('\', '/') } |
+    Sort-Object | Set-Content -LiteralPath (Join-Path $runtimeOutput 'files.txt') -Encoding Ascii
+if (-not $Nexus) { $artworkArgs += "/resource:$PSScriptRoot\ue4ss-sources.json,PBZKeyForge.UE4SS.sources.json" }
 $artworkArgs += "/resource:$root\prototype\input-router\actions.json,PBZKeyForge.KeyEnhancement.actions.json"
 $artworkArgs += "/resource:$root\assets\key-enhancement\action-localization.json,PBZKeyForge.KeyEnhancement.action-localization.json"
 $artworkArgs += "/resource:$root\assets\key-enhancement\action-details.json,PBZKeyForge.KeyEnhancement.action-details.json"
@@ -88,12 +106,12 @@ $buildInfo = Join-Path $OutputDir "build-info.json"
 $artworkArgs += "/resource:$buildInfo,PBZKeyForge.BuildInfo.json"
 
 Write-Host "Compiling GUI with $csc"
-$guiArgs = @("/nologo", "/optimize+", "/target:winexe", "/out:$OutputDir\PBZKeyForge.exe", "/win32manifest:$manifest") + $iconArg + $artworkArgs + $refs + $sources
+$guiArgs = @("/nologo", "/optimize+", "/target:winexe", "/out:$OutputDir\PBZKeyForge.exe", "/win32manifest:$manifest") + $distributionArgs + $iconArg + $artworkArgs + $refs + $sources
 & $csc $guiArgs
 if ($LASTEXITCODE -ne 0) { throw "GUI build failed" }
 
 Write-Host "Compiling CLI"
-$cliArgs = @("/nologo", "/optimize+", "/target:exe", "/define:CLI", "/out:$OutputDir\PBZKeyForge-cli.exe", "/win32manifest:$manifest") + $artworkArgs + $refs + $sources
+$cliArgs = @("/nologo", "/optimize+", "/target:exe", "/define:$cliSymbols", "/out:$OutputDir\PBZKeyForge-cli.exe", "/win32manifest:$manifest") + $artworkArgs + $refs + $sources
 & $csc $cliArgs
 if ($LASTEXITCODE -ne 0) { throw "CLI build failed" }
 

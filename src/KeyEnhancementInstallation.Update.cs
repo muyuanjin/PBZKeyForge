@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -20,20 +22,51 @@ namespace PBZKeyForge
                 byte[] expected = null;
                 if (source.RuntimeArchive != null && File.Exists(source.RuntimeArchive))
                     expected = Ue4ssRelease.ReadPackage(source.RuntimeArchive)["ue4ss/UE4SS.dll"];
-                else if (source.Files.Contains("ue4ss/UE4SS.dll", StringComparer.OrdinalIgnoreCase))
-                    OwnedPayload(source).TryGetValue("ue4ss/UE4SS.dll", out expected);
-                if (expected != null && actual.SequenceEqual(expected)) return new JavaScriptSerializer().Deserialize<Ue4ssRelease>(source.Release);
+                else if (source.Files.Contains("ue4ss/UE4SS.dll", StringComparer.OrdinalIgnoreCase)
+                    || source.RuntimeArchive == null && source.PayloadBackup != null)
+                    OwnedPayload(source, "ue4ss/UE4SS.dll").TryGetValue("ue4ss/UE4SS.dll", out expected);
+                if (expected != null && actual.SequenceEqual(expected))
+                {
+                    var recorded = new JavaScriptSerializer().Deserialize<Ue4ssRelease>(source.Release);
+                    if (recorded.Provider != "Manual" || !actual.SequenceEqual(Payload["ue4ss/UE4SS.dll"])) return recorded;
+                    return Ue4ssRelease.Bundled;
+                }
             }
             return actual.SequenceEqual(Payload["ue4ss/UE4SS.dll"]) ? Ue4ssRelease.Bundled : null;
+        }
+
+        internal string RuntimeReminderKey(Ue4ssRelease current, Ue4ssRelease bundled)
+        {
+            string game = Path.Combine(runtimeDirectory, "PBZ.exe");
+            string build = SaveDiscovery.SteamBuildId(GameDirectory);
+            string gameVersion = FileVersionInfo.GetVersionInfo(game).FileVersion;
+            var loader = new FileInfo(Path.Combine(loaderDirectory, "UE4SS.dll"));
+            string unidentifiedLoader = (current == null || current.Provider == "Manual") && loader.Exists
+                ? loader.Length.ToString(CultureInfo.InvariantCulture) + "/" + loader.LastWriteTimeUtc.Ticks.ToString(CultureInfo.InvariantCulture) : null;
+            return new JavaScriptSerializer().Serialize(new { GameDirectory, Build = build, GameVersion = gameVersion,
+                GameWriteTime = string.IsNullOrEmpty(build) && string.IsNullOrEmpty(gameVersion) ? File.GetLastWriteTimeUtc(game).Ticks : 0,
+                Current = current, UnidentifiedLoader = unidentifiedLoader, Bundled = bundled });
+        }
+
+        internal string UpdateBundledRuntime()
+        {
+            EnsureGameClosed(); EnsureConfigurationUnchanged();
+            var package = Payload.Where(pair => !pair.Key.StartsWith(ModPrefix, StringComparison.OrdinalIgnoreCase))
+                .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.OrdinalIgnoreCase);
+            return UpdateRuntime(package, Ue4ssRelease.Bundled, null);
         }
 
         public string UpdateRuntime(string archive, Ue4ssRelease release)
         {
             EnsureGameClosed(); EnsureConfigurationUnchanged();
-            var package = Ue4ssRelease.ReadPackage(archive);
+            return UpdateRuntime(Ue4ssRelease.ReadPackage(archive), release, Path.GetFullPath(archive));
+        }
+
+        string UpdateRuntime(Dictionary<string, byte[]> package, Ue4ssRelease release, string archive)
+        {
             KeyEnhancementPrerequisites.EnsureAvailable(runtimeDirectory, package["ue4ss/UE4SS.dll"], package["dwmapi.dll"]);
             var source = ReadOwnership();
-            var previous = OwnedPayload(source);
+            var previous = new Dictionary<string, byte[]>(OwnedPayload(source), StringComparer.OrdinalIgnoreCase);
             var replacements = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
             var originals = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
             foreach (var pair in package)
@@ -53,8 +86,12 @@ namespace PBZKeyForge
             }
             if (replacements.Count == 0)
             {
-                source.Release = new JavaScriptSerializer().Serialize(release); source.RuntimeArchive = Path.GetFullPath(archive);
-                WriteOwnership(source); return null;
+                if (archive != null)
+                {
+                    source.Release = new JavaScriptSerializer().Serialize(release); source.RuntimeArchive = archive;
+                    WriteOwnership(source);
+                }
+                return null;
             }
             string backup = Path.Combine(GameSchemeSettings.BackupDirectory(), "ue4ss-update-" + Guid.NewGuid().ToString("N") + ".zip");
             string ownershipPath = Path.Combine(runtimeDirectory, OwnershipFile);
@@ -87,7 +124,8 @@ namespace PBZKeyForge
                     if (relative.Equals("dwmapi.dll", StringComparison.OrdinalIgnoreCase) && source.Files.Contains(relative, StringComparer.OrdinalIgnoreCase))
                         source.ProxyBytes = Convert.ToBase64String(pair.Value);
                 }
-                if (source.Files.Count > 0)
+                if (archive == null) previous["ue4ss/UE4SS.dll"] = package["ue4ss/UE4SS.dll"];
+                if (source.Files.Count > 0 || archive == null)
                 {
                     newPayload = Path.Combine(GameSchemeSettings.BackupDirectory(), "key-enhancement-" + Guid.NewGuid().ToString("N") + ".zip");
                     using (var stream = File.Create(newPayload)) using (var zip = new ZipArchive(stream, ZipArchiveMode.Create))
@@ -96,7 +134,7 @@ namespace PBZKeyForge
                     source.PayloadBackup = newPayload;
                 }
                 source.Release = new JavaScriptSerializer().Serialize(release);
-                source.RuntimeArchive = Path.GetFullPath(archive);
+                source.RuntimeArchive = archive;
                 bool enabled = File.Exists(ConfigurationPath) && KeyEnhancementConfiguration.FromJson(File.ReadAllText(ConfigurationPath, Utf8)).Enabled;
                 if (!enabled && !OtherModsPresent()) SetProxySuspended(source, true);
                 WriteOwnership(source);

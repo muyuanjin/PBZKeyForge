@@ -616,6 +616,8 @@ The unified-flow harness starts with a partial current runtime payload in a fake
 
 Append `--edit-only` to run the ordinary editing and screenshot paths while a real game is running. This skips Apply and disable installation checks.
 
+Append `--ue4ss-update-only` to exercise the Update enhancement mod button with an existing UE4SS loader. The fixture checks reminder persistence across editor restarts, renewed prompts after Steam build and loader changes, cancellation, and a failed replacement followed by a successful offline update. Run it against either distribution in a fresh directory.
+
 ```powershell
 & $compiler /nologo /out:dist\BindingWorkspaceTests.exe /r:dist\PBZKeyForge.exe /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll tests\BindingWorkspaceTests.cs
 .\dist\BindingWorkspaceTests.exe

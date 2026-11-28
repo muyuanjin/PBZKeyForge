@@ -9,7 +9,7 @@ on:
         required: true
         type: string
       asset_name:
-        description: "Release asset to upload. Defaults to the only archive asset on the release."
+        description: "Release asset to upload. Defaults to the main Nexus archive."
         required: false
         type: string
       file_id:
@@ -101,8 +101,7 @@ jobs:
             if [[ "${#archive_assets[@]}" -eq 1 ]]; then
               asset_name="${archive_assets[0]}"
             elif [[ "${#archive_assets[@]}" -gt 1 ]]; then
-              # Prefer the main archive when the release also ships the presets-only package.
-              mapfile -t main_assets < <(printf '%s\n' "${archive_assets[@]}" | grep -Eiv 'presets-only' || true)
+              mapfile -t main_assets < <(printf '%s\n' "${archive_assets[@]}" | grep -Eiv 'presets-only|-portable\.zip$' || true)
               if [[ "${#main_assets[@]}" -ne 1 ]]; then
                 printf 'Cannot pick the main archive on %s, pass asset_name. Candidates:\n' "${tag}" >&2
                 printf '  %s\n' "${archive_assets[@]}" >&2
@@ -116,6 +115,10 @@ jobs:
           fi
 
           display_name="${INPUT_DISPLAY_NAME:-PBZKeyForge ${version}}"
+          if [[ "$asset_name" == *-portable.zip ]]; then
+            printf 'Use the offline Nexus archive: PBZKeyForge-%s-nexus.zip\n' "$tag" >&2
+            exit 1
+          fi
 
           echo "version=${version}" >> "$GITHUB_OUTPUT"
           echo "asset_name=${asset_name}" >> "$GITHUB_OUTPUT"

@@ -35,6 +35,30 @@ namespace PBZKeyForge
         }
 
         string InputPathFile { get { return Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path)), "last-input-path.txt"); } }
+        string Ue4ssReminderFile { get { return Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path)), "ue4ss-reminder.txt"); } }
+        internal string LoadUe4ssReminder()
+        {
+            try { return File.Exists(Ue4ssReminderFile) ? File.ReadAllText(Ue4ssReminderFile) : null; }
+            catch (IOException) { return null; }
+            catch (UnauthorizedAccessException) { return null; }
+        }
+
+        internal void SaveUe4ssReminder(string key)
+        {
+            try
+            {
+                string file = Ue4ssReminderFile;
+                if (key == null) File.Delete(file);
+                else
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(file));
+                    File.WriteAllText(file, key);
+                }
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+
         string CompanionHotkeyFile { get { return Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path)), "companion-hotkey.txt"); } }
         public bool LoadCompanionHotkey()
         {

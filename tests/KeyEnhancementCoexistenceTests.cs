@@ -9,6 +9,7 @@ using PBZKeyForge;
 public static class KeyEnhancementCoexistenceTests
 {
     static int checks;
+    static readonly string Bundle = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"key-enhancement-runtime\runtime\platform\steam");
     static void Check(bool value, string message) { checks++; if (!value) throw new Exception(message); }
     static readonly Encoding Utf8 = new UTF8Encoding(false);
     static void Write(string path, string text)
@@ -29,22 +30,30 @@ public static class KeyEnhancementCoexistenceTests
     static void Existing(string output, string name, string archive)
     {
         string game = Game(output, name), runtime = Path.Combine(game, @"platform\steam");
-        using (var stream = archive == null ? typeof(KeyEnhancementInstallation).Assembly.GetManifestResourceStream("PBZKeyForge.KeyEnhancement.runtime.zip") : File.OpenRead(archive))
-        using (var zip = new ZipArchive(stream, ZipArchiveMode.Read))
-            foreach (var entry in zip.Entries)
+        if (archive == null)
+        {
+            foreach (string file in Directory.EnumerateFiles(Bundle, "*", SearchOption.AllDirectories))
             {
-                string relative = entry.FullName.Replace('\\', '/');
-                if (archive == null)
-                {
-                    const string prefix = "runtime/platform/steam/";
-                    if (!relative.StartsWith(prefix) || relative.Contains("/PBZInputRouter/")) continue;
-                    relative = relative.Substring(prefix.Length);
-                }
-                if (relative.EndsWith("/")) continue;
-                string path = Path.Combine(runtime, relative.Replace('/', Path.DirectorySeparatorChar));
+                string relative = file.Substring(Bundle.Length + 1);
+                if (relative.StartsWith(@"ue4ss\Mods\PBZInputRouter\")) continue;
+                string path = Path.Combine(runtime, relative);
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
-                using (var input = entry.Open()) using (var file = File.Create(path)) input.CopyTo(file);
+                File.Copy(file, path);
             }
+        }
+        else
+        {
+            using (var stream = File.OpenRead(archive))
+            using (var zip = new ZipArchive(stream, ZipArchiveMode.Read))
+                foreach (var entry in zip.Entries)
+                {
+                    string relative = entry.FullName.Replace('\\', '/');
+                    if (relative.EndsWith("/")) continue;
+                    string path = Path.Combine(runtime, relative.Replace('/', Path.DirectorySeparatorChar));
+                    Directory.CreateDirectory(Path.GetDirectoryName(path));
+                    using (var input = entry.Open()) using (var file = File.Create(path)) input.CopyTo(file);
+                }
+        }
         string list = Path.Combine(runtime, @"ue4ss\Mods\mods.txt"), json = Path.Combine(runtime, @"ue4ss\Mods\mods.json");
         Write(list, "; User order\r\nOtherMod : 1\r\nDisabledUserMod : 0\r\n");
         Write(json, "[\n  { \"mod_name\": \"OtherMod\", \"mod_enabled\": true, \"custom\": [1, 2] }\n]\n");
@@ -101,12 +110,9 @@ public static class KeyEnhancementCoexistenceTests
             Check(File.ReadAllText(Path.Combine(runtime, "dwmapi.dll")) == "user replacement proxy", "Uninstall deleted a user replacement proxy.");
             game = Game(output, "redirected"); runtime = Path.Combine(game, @"platform\steam");
             var fresh = new KeyEnhancementInstallation(game); config = fresh.LoadConfiguration(); config.Enabled = true; fresh.Apply(config); fresh.Uninstall();
-            using (var stream = typeof(KeyEnhancementInstallation).Assembly.GetManifestResourceStream("PBZKeyForge.KeyEnhancement.runtime.zip"))
-            using (var zip = new ZipArchive(stream, ZipArchiveMode.Read))
-            {
-                string path = Path.Combine(runtime, @"ue4ss\UE4SS.dll"); Directory.CreateDirectory(Path.GetDirectoryName(path));
-                using (var input = zip.GetEntry("runtime/platform/steam/ue4ss/UE4SS.dll").Open()) using (var file = File.Create(path)) input.CopyTo(file);
-            }
+            string loader = Path.Combine(runtime, @"ue4ss\UE4SS.dll");
+            Directory.CreateDirectory(Path.GetDirectoryName(loader));
+            File.Copy(Path.Combine(Bundle, @"ue4ss\UE4SS.dll"), loader);
             Write(Path.Combine(runtime, @"ue4ss\UE4SS-settings.ini"), "[Overrides]\r\nModsFolderPath = ../CustomMods\r\nControllingModsTxt = ../order.txt\r\n");
             string order = Path.Combine(runtime, "order.txt"); Write(order, "OtherMod : 1\r\n");
             var custom = new KeyEnhancementInstallation(game); config = custom.LoadConfiguration(); config.Enabled = true; custom.Apply(config);

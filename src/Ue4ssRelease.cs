@@ -13,22 +13,31 @@ namespace PBZKeyForge
 {
     public sealed class Ue4ssRelease
     {
-        static readonly Regex releaseDigest = new Regex(@"\Asha256:[0-9a-f]{64}\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-
         public string Provider, Version, Source, Asset, Published, Download, AssetId, Updated, Digest;
         public static Ue4ssRelease Bundled
         {
             get
             {
-                using (var stream = typeof(Ue4ssRelease).Assembly.GetManifestResourceStream("PBZKeyForge.KeyEnhancement.runtime.zip"))
-                using (var zip = new ZipArchive(stream, ZipArchiveMode.Read))
-                using (var reader = new StreamReader(zip.GetEntry("release.json").Open()))
-                    return new JavaScriptSerializer().Deserialize<Ue4ssRelease>(reader.ReadToEnd());
+                string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, KeyEnhancementInstallation.BundleRelease);
+                return new JavaScriptSerializer().Deserialize<Ue4ssRelease>(File.ReadAllText(path));
             }
         }
         public static string CacheDirectory
         { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PBZKeyForge", "cache", "ue4ss"); } }
 
+        internal static string CacheLocal(string archive, out Ue4ssRelease release)
+        {
+            ReadPackage(archive);
+            Directory.CreateDirectory(CacheDirectory);
+            string cached = Path.Combine(CacheDirectory, "manual-" + Guid.NewGuid().ToString("N") + ".zip");
+            File.Copy(archive, cached);
+            release = new Ue4ssRelease { Provider = "Manual", Version = Path.GetFileNameWithoutExtension(archive),
+                Asset = Path.GetFileName(archive), Published = "", Source = "" };
+            return cached;
+        }
+
+#if !NEXUS_RELEASE
+        static readonly Regex releaseDigest = new Regex(@"\Asha256:[0-9a-f]{64}\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         sealed class Sources { public string Api { get; set; } public string[] DownloadPrefixes { get; set; } }
         static Sources ReadSources()
         {
@@ -80,6 +89,7 @@ namespace PBZKeyForge
             catch (InvalidDataException) { }
             throw new IOException(I18n.Str("ue4ss.checkfailed"));
         }
+#endif
 
         public bool IsNewerThan(Ue4ssRelease current)
         {
@@ -123,6 +133,7 @@ namespace PBZKeyForge
                 && BitConverter.ToUInt16(bytes, offset + 4) == 0x8664 && (BitConverter.ToUInt16(bytes, offset + 22) & 0x2000) != 0;
         }
 
+#if !NEXUS_RELEASE
         string CachePath
         {
             get
@@ -176,5 +187,6 @@ namespace PBZKeyForge
             }
             ReadPackage(path);
         }
+#endif
     }
 }

@@ -375,7 +375,8 @@ namespace PBZKeyForge
                         var previous = previousPayload;
                         using (var stream = new FileStream(newBackup, FileMode.Open, FileAccess.ReadWrite))
                         using (var zip = new ZipArchive(stream, ZipArchiveMode.Update))
-                            foreach (string relative in source.Files)
+                            foreach (string relative in source.Release != null && source.RuntimeArchive == null
+                                ? source.Files.Union(new[] { "ue4ss/UE4SS.dll" }, StringComparer.OrdinalIgnoreCase) : source.Files)
                             {
                                 byte[] value;
                                 if (!previous.TryGetValue(relative, out value)) continue;

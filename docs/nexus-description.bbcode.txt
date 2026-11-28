@@ -6,14 +6,14 @@ Windows editor with ordinary save editing and optional Key Enhancement. Ordinary
 [color=#e8b96a][b]DOWNLOADS AND INSTALLATION[/b][/color]
 [list=1]
 [*]Close the game completely. Back up [b]ProjectPBZ/Saved/EnhancedInputUserSettings.sav[/b].
-[*][b]Main download:[/b] extract the archive and run PBZKeyForge.exe. It finds your save automatically. Choose Default, Custom 1 or Custom 2, then edit bindings or preview a preset.
+[*][b]Main download:[/b] use the Files tab or the [url=https://github.com/muyuanjin/PBZKeyForge/releases/latest]official GitHub release[/url]. Extract the full archive and run PBZKeyForge.exe. It finds your save automatically. Choose Default, Custom 1 or Custom 2, then edit bindings or preview a preset.
 [*]Click [b]Apply changes[/b] to save. Check [b]Set game scheme to…[/b] if you also want to make the edited scheme active. Writes are backed up automatically.
 [*][b]Key Enhancement:[/b] enable the footer switch and apply with the game closed, then restart the game. Once the Mod connects, binding edits can be applied live. First installation, enabling/disabling and runtime updates require the game to be closed.
 [*][b]Presets-only download:[/b] choose one file using PRESETS.md, copy it over EnhancedInputUserSettings.sav, then select [b]Custom 1[/b] in game. This replaces your saved layouts; use the editor when you want to keep and combine existing custom settings. The presets-only archive contains no executable or gameplay mod.
 [/list]
 The editor remembers the last opened save and follows Steam's installation records to find the game. Switching schemes reads the latest settings. Refresh preserves drafts and asks you to resolve conflicting changes. Both editing views share the same draft; switching views does not save it.
 
-To upgrade, open [b]More → About and updates[/b], choose [b]Check for updates[/b] and update the application. Close the game, reopen the editor and use [b]Update enhancement mod[/b], then restart the game. The installer checks for a newer PBZ UE4SS package and preserves existing settings and other Mods. Users remaining on an older game version can download 1.3.2 from the previous files or GitHub Releases.
+To upgrade, close the editor and extract the entire new ZIP into the application folder. Keep [b]key-enhancement-runtime[/b] beside both EXEs. Close the game and click [b]Update enhancement mod[/b]. If your UE4SS is older or unidentified, you can install the bundled version offline or update just the mod and dismiss the reminder for your current versions. You can also import a PBZ-compatible UE4SS ZIP from the enhancement menu. Players staying on the previous game version can use 1.3.2 from the previous files.
 
 [b]No game or save yet?[/b] The editor opens an offline scheme with built-in factory bindings. Keyboard/mouse, Xbox and PlayStation are available even if no controller has ever been connected. Choose Controller, then Xbox or PlayStation to edit each family independently. Use [b]Save as preset[/b] in the scheme bar, share through Preset manager, or use [b]Export game bindings[/b] in the footer to create a .sav file. You can also start with [b]More → New offline scheme[/b]. Open your own save when you want to apply directly to the game.
 

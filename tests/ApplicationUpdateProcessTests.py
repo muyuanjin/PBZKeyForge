@@ -35,6 +35,7 @@ for name in names:
     subprocess.run([str(compiler), "/nologo", "/target:winexe", f"/out:{payload / name}", str(source)], check=True)
     (target / name).write_text("previous program")
 (target / "personal-preset.json").write_text("keep my preset")
+shutil.copytree(app.parent / "key-enhancement-runtime", payload / "key-enhancement-runtime")
 helper = stage / "update-helper.exe"
 shutil.copyfile(app, helper)
 parent = subprocess.Popen([str(payload / names[0]), "parent"])
@@ -45,7 +46,7 @@ try:
         time.sleep(.03)
     assert ready.exists(), "Parent stand-in did not start"
     manifest = stage / "update.json"
-    manifest.write_text(json.dumps(dict(Directory=str(target), Staging=str(stage), Version=version, Parent=parent.pid, Files=names)), encoding="utf-8")
+    manifest.write_text(json.dumps(dict(Directory=str(target), Staging=str(stage), Version=version, Parent=parent.pid, Files=[*names, "key-enhancement-runtime"])), encoding="utf-8")
     updater = subprocess.Popen([str(helper), "--finish-update", str(manifest)])
     time.sleep(1)
     assert parent.poll() is None and updater.poll() is None, "Helper did not wait for the parent"
@@ -60,6 +61,9 @@ try:
     assert (stage / "result.txt").read_text() == "ok", "Missing update confirmation"
     for name in names:
         assert (target / name).read_bytes() == (payload / name).read_bytes(), name
+    for dependency in (payload / "key-enhancement-runtime").rglob("*"):
+        if dependency.is_file():
+            assert (target / dependency.relative_to(payload)).read_bytes() == dependency.read_bytes(), dependency.name
     assert (target / "personal-preset.json").read_text() == "keep my preset", "User preset changed"
     print("ApplicationUpdateProcessTests PASS: parent wait, both executable replacements, restart, preset preservation")
 finally:

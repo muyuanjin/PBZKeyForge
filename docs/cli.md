@@ -142,7 +142,7 @@ ZIP 和 JSON 配置源会先完成增强配置的编译验证；缺少 ability T
 
 `--scope` 可选 `all`、`keyboard` 或检查结果中的手柄家族。设备筛选排除其他设备及混合输入规则；单方案预设与分享只包含当前方案，不包含方案库和共用切换绑定。无设备归属的能力屏蔽仍随当前方案保存；自定义定义、全局脚本与返回值 hook 为安装级设置。组件变更要求游戏关闭。旧的 `--apply-preset`、`--make-vanilla` 仅生成输出副本；写安装存档应使用带备份与验证的 `--edit --apply`。
 
-`--component` 管理键位增强；关闭保留配置，卸载返回 `uninstall.RemovedFiles`、`RetainedFiles`、`SharedLoaderRetained`，保留文件时退出码为 `1`，请据此判断卸载范围。启用使用程序内置运行时，不联网、不弹确认窗口；`check-update` 和不带 `--archive` 的 `update` 才会联网，更新返回备份路径。
+`--component` 管理键位增强。关闭会保留配置，卸载返回 `uninstall.RemovedFiles`、`RetainedFiles`、`SharedLoaderRetained`，保留文件时退出码为 `1`。启用使用随应用解压的运行时。Nexus 版更新 UE4SS 时使用 `update --archive <ue4ss.zip>`，GitHub 版也支持联网的 `check-update` 和 `update`。更新返回备份路径。
 
 `--gameplay-mod` 独立管理完美防御无连点惩罚，覆盖全部方案和难度，`disable` 与 `uninstall` 都移除本工具管理的资源文件。`state=Enabled` 表示文件已安装，下次启动游戏生效。它不能实时切换，也不会被普通键位请求或增强开关连带启停。两种组件命令均可使用包含 `platform/steam/PBZ.exe` 的游戏根目录替代 SAV，因此首次尚未创建存档时也能管理组件。文件冲突会报错并保留现状，不能当成卸载成功。
 

@@ -37,13 +37,11 @@ public static class Ue4ssUpdateTests
             string output = Path.GetFullPath(args[0]);
             if (Directory.Exists(output)) throw new Exception("Use a new fixture directory.");
             Directory.CreateDirectory(output);
-            string baselineArchive = Path.Combine(output, "baseline.zip");
-            using (var stream = typeof(Ue4ssRelease).Assembly.GetManifestResourceStream("PBZKeyForge.KeyEnhancement.runtime.zip"))
-            using (var zip = new ZipArchive(stream, ZipArchiveMode.Read))
-            using (var file = File.Create(baselineArchive)) using (var target = new ZipArchive(file, ZipArchiveMode.Create))
-                foreach (var entry in zip.Entries.Where(entry => entry.FullName.StartsWith("runtime/platform/steam/") && !entry.FullName.Contains("/Mods/")))
-                    using (var input = entry.Open()) using (var writer = target.CreateEntry(entry.FullName.Substring("runtime/platform/steam/".Length)).Open()) input.CopyTo(writer);
-            var package = Ue4ssRelease.ReadPackage(baselineArchive);
+            string bundle = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"key-enhancement-runtime\runtime\platform\steam");
+            var package = Directory.EnumerateFiles(bundle, "*", SearchOption.AllDirectories)
+                .Where(path => !path.Substring(bundle.Length).StartsWith(@"\ue4ss\Mods\"))
+                .ToDictionary(path => path.Substring(bundle.Length + 1).Replace('\\', '/'), File.ReadAllBytes);
+            string baselineArchive = Package(output, "baseline", package);
             package["ue4ss/UE4SS.dll"][32] ^= 1;
             package["dwmapi.dll"][32] ^= 1;
             package["ue4ss/Mods/Unwanted/Scripts/main.lua"] = new byte[] { 1 };

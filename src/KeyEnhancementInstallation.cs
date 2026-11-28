@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
-using System.IO.Compression;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -22,6 +21,10 @@ namespace PBZKeyForge
     {
         const string ModName = "PBZInputRouter";
         const string ModPrefix = "ue4ss/Mods/PBZInputRouter/";
+        internal const string BundleDirectory = "key-enhancement-runtime";
+        internal const string BundleRelease = BundleDirectory + "/release.json";
+        internal const string BundleInventory = BundleDirectory + "/files.txt";
+        internal const string BundleRuntime = BundleDirectory + "/runtime/platform/steam/";
         const string ConfigurationFile = "configuration.json";
         const string RetainedConfigurationFile = "PBZKeyForge_KeyEnhancement.configuration.json";
         const string LuaConfigurationFile = "Scripts/router-config.lua";
@@ -38,7 +41,9 @@ namespace PBZKeyForge
             public Dictionary<string, string> WrittenActivation = new Dictionary<string, string>();
         }
         static readonly Encoding Utf8 = new UTF8Encoding(false, true);
-        static readonly Dictionary<string, byte[]> Payload = ReadPayload();
+        static readonly Lazy<Dictionary<string, byte[]>> bundledPayload =
+            new Lazy<Dictionary<string, byte[]>>(ReadPayload, System.Threading.LazyThreadSafetyMode.PublicationOnly);
+        static Dictionary<string, byte[]> Payload { get { return bundledPayload.Value; } }
         readonly string runtimeDirectory;
         bool configurationLoaded;
         bool modifiedManagedFiles;
@@ -73,33 +78,34 @@ namespace PBZKeyForge
 
         static Dictionary<string, byte[]> ReadPayload()
         {
-            var files = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
-            using (var stream = typeof(KeyEnhancementInstallation).Assembly.GetManifestResourceStream("PBZKeyForge.KeyEnhancement.runtime.zip"))
+            string application = AppDomain.CurrentDomain.BaseDirectory;
+            return ReadBundleInventory(application).ToDictionary(name => name,
+                name => File.ReadAllBytes(LocalPath(application, BundleRuntime + name)), StringComparer.OrdinalIgnoreCase);
+        }
+
+        internal static string[] ReadBundleInventory(string application)
+        {
+            string inventory = LocalPath(application, BundleInventory);
+            if (!File.Exists(inventory) || !File.Exists(LocalPath(application, BundleRelease)))
+                throw new InvalidDataException(I18n.Str("ue4ss.invalid") + Environment.NewLine + inventory);
+            string[] files = File.ReadAllLines(inventory, Utf8);
+            var names = new HashSet<string>(files, StringComparer.OrdinalIgnoreCase);
+            if (names.Count != files.Length || !names.Contains("dwmapi.dll") || !names.Contains("ue4ss/UE4SS.dll")
+                || !names.Contains(ModPrefix + "Scripts/main.lua"))
+                throw new InvalidDataException(I18n.Str("ue4ss.invalid") + Environment.NewLine + inventory);
+            foreach (string name in files)
             {
-                if (stream == null) throw new InvalidDataException("Key enhancement runtime is missing.");
-                using (var archive = new ZipArchive(stream, ZipArchiveMode.Read))
-                    foreach (var entry in archive.Entries)
-                    {
-                        string name = entry.FullName.Replace('\\', '/');
-                        const string prefix = "runtime/platform/steam/";
-                        if (!name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) || name.EndsWith("/")) continue;
-                        name = name.Substring(prefix.Length);
-                        if (name.Split('/').Any(part => part == ".." || part == ""))
-                            throw new InvalidDataException("Invalid key enhancement runtime path.");
-                        if (name.Equals("ue4ss/Mods/mods.txt", StringComparison.OrdinalIgnoreCase)
-                            || name.Equals("ue4ss/Mods/mods.json", StringComparison.OrdinalIgnoreCase)) continue;
-                        using (var input = entry.Open())
-                        using (var output = new MemoryStream())
-                        { input.CopyTo(output); files.Add(name, output.ToArray()); }
-                    }
+                if (!IsBundlePath(name) || name.StartsWith("ue4ss/Mods/", StringComparison.OrdinalIgnoreCase)
+                    && !name.StartsWith(ModPrefix, StringComparison.OrdinalIgnoreCase)
+                    || !File.Exists(LocalPath(application, BundleRuntime + name)))
+                    throw new InvalidDataException(I18n.Str("ue4ss.invalid") + Environment.NewLine + BundleRuntime + name);
             }
-            foreach (string required in new[] { "dwmapi.dll", "ue4ss/UE4SS.dll", ModPrefix + "Scripts/main.lua",
-                ModPrefix + "Scripts/backend.lua", ModPrefix + "Scripts/player-session.lua", ModPrefix + "Scripts/router.lua", ModPrefix + "Scripts/native-input.lua",
-                ModPrefix + "Scripts/native-abilities.lua", ModPrefix + "Scripts/physical-input.lua", ModPrefix + "Scripts/object-pool.lua",
-                ModPrefix + "Scripts/complete-moves.lua", ModPrefix + "Scripts/resource-costs.lua", ModPrefix + "Scripts/script-context.lua",
-                ModPrefix + "lib/pbzinput-focus.dll", ModPrefix + "lib/pbzability-context.dll" })
-                if (!files.ContainsKey(required)) throw new InvalidDataException("Key enhancement runtime is incomplete: " + required);
             return files;
+        }
+
+        internal static bool IsBundlePath(string name)
+        {
+            return name.Split('/').All(part => part != "" && part != "." && part != ".." && part.IndexOfAny(Path.GetInvalidFileNameChars()) < 0);
         }
 
         string ReadConfigurationText()

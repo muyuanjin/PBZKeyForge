@@ -141,6 +141,103 @@ public static class UnifiedBindingFlowTests
         while (form.IsApplying && watch.ElapsedMilliseconds < 15000) { Application.DoEvents(); Thread.Sleep(1); }
         Check(!form.IsApplying, "Unified binding apply did not finish.");
     }
+
+    static void RuntimeUpdateClick(string save, string script, string choice, bool suppress, bool installed = true)
+    {
+        File.Delete(script);
+        using (var form = new MainForm(new EditorPreferences(Path.Combine(output, "preferences.txt"))))
+        using (var timer = new System.Windows.Forms.Timer { Interval = 40 })
+        {
+            form.ShowInTaskbar = false;
+            form.UiSmoke(save);
+            var apply = Field<Button>(form, "btnApply");
+            int prompts = 0;
+            Exception failure = null;
+            Form handledDialog = null;
+            timer.Tick += delegate
+            {
+                var dialog = Application.OpenForms.Cast<Form>().FirstOrDefault(item => item != form);
+                if (dialog == null || dialog == handledDialog) return;
+                handledDialog = dialog;
+                timer.Stop();
+                prompts++;
+                try
+                {
+                    Check(dialog.GetType().Name == "Ue4ssUpdateDialog" && choice != null && prompts == 1,
+                        "Unexpected dialog while updating the enhancement mod: " + dialog.Text + " (choice=" + choice + ", prompts=" + prompts + ")");
+                    var check = All(dialog).OfType<CheckBox>().Single(item => item.Name == "suppressReminder");
+                    Check(check.Text == "本版本不再提醒" && !check.Checked, "The reminder checkbox is missing or preselected.");
+                    check.Checked = suppress;
+                    if (!File.Exists(Path.Combine(output, "ue4ss-update.png"))) Shot(dialog, "ue4ss-update");
+                    Button(dialog, choice).PerformClick();
+                }
+                catch (Exception ex) { failure = ex; dialog.Close(); }
+                finally { timer.Start(); }
+            };
+            form.Shown += delegate { form.BeginInvoke((Action)delegate {
+                try
+                {
+                    Check(apply.Text == I18n.Str("enhancement.update.button"), "The fixture did not reach Update enhancement mod.");
+                    timer.Start();
+                    Apply(form);
+                    Check(File.Exists(script) == installed, "The enhancement update did not follow the dialog choice: "
+                        + Field<Label>(form, "lblStatus").Text);
+                }
+                catch (Exception ex) { if (failure == null) failure = ex; }
+                finally { timer.Stop(); form.Dispose(); }
+            }); };
+            Application.Run(form);
+            if (failure != null) throw failure;
+            Check(prompts == (choice == null ? 0 : 1), "Unexpected number of UE4SS reminders.");
+        }
+    }
+
+    static void RuntimeUpdateReminders(string sample)
+    {
+        I18n.Current = "zh-Hans";
+        string steam = Path.Combine(output, "steamapps");
+        string game = Path.Combine(steam, @"common\PBZ"), runtime = Path.Combine(game, @"platform\steam");
+        string save = Path.Combine(game, @"ProjectPBZ\Saved\EnhancedInputUserSettings.sav");
+        string library = Path.Combine(runtime, @"ue4ss\UE4SS.dll"), settings = Path.Combine(runtime, @"ue4ss\UE4SS-settings.ini");
+        Directory.CreateDirectory(runtime);
+        File.WriteAllText(Path.Combine(runtime, "PBZ.exe"), "fixture, never launched");
+        Directory.CreateDirectory(Path.GetDirectoryName(save));
+        File.Copy(sample, save);
+        var installation = new KeyEnhancementInstallation(game);
+        var config = installation.LoadConfiguration();
+        config.Enabled = true;
+        installation.Apply(config);
+        string script = Path.Combine(installation.InstallDirectory, @"Scripts\main.lua");
+        string manifest = Path.Combine(steam, "appmanifest_4115450.acf");
+        File.WriteAllText(manifest, "\"installdir\" \"PBZ\"\n\"buildid\" \"1\"");
+        string other = Path.Combine(runtime, @"ue4ss\Mods\OtherMod\enabled.txt");
+        Directory.CreateDirectory(Path.GetDirectoryName(other));
+        File.WriteAllText(other, "fixture");
+        File.AppendAllText(settings, "\n; user configuration\n");
+        byte[] savedSettings = File.ReadAllBytes(settings);
+        byte[] bundled = File.ReadAllBytes(library);
+        byte[] foreign = (byte[])bundled.Clone();
+        foreign[32] ^= 1;
+        File.WriteAllBytes(library, foreign);
+        RuntimeUpdateClick(save, script, "updateModOnly", true);
+        RuntimeUpdateClick(save, script, null, false);
+        Check(File.ReadAllBytes(library).SequenceEqual(foreign), "Updating only the mod changed the loader.");
+        File.WriteAllText(manifest, "\"installdir\" \"PBZ\"\n\"buildid\" \"2\"");
+        RuntimeUpdateClick(save, script, "updateModOnly", true);
+        foreign[33] ^= 1;
+        File.WriteAllBytes(library, foreign);
+        File.SetLastWriteTimeUtc(library, DateTime.UtcNow.AddSeconds(10));
+        RuntimeUpdateClick(save, script, "cancelRuntimeUpdate", true, false);
+        Check(File.ReadAllBytes(library).SequenceEqual(foreign), "Cancel replaced the loader.");
+        using (File.Open(library, FileMode.Open, FileAccess.Read, FileShare.Read))
+            RuntimeUpdateClick(save, script, "installBundledRuntime", false, false);
+        Check(File.ReadAllBytes(library).SequenceEqual(foreign), "A failed loader update replaced the loader.");
+        RuntimeUpdateClick(save, script, "installBundledRuntime", false);
+        Check(File.ReadAllBytes(library).SequenceEqual(bundled), "The offline update did not install the bundled UE4SS.");
+        Check(File.ReadAllBytes(settings).SequenceEqual(savedSettings) && File.ReadAllText(other) == "fixture", "The update changed settings or other mods.");
+        RuntimeUpdateClick(save, script, null, false);
+    }
+
     static void RestoreFromKeyView(MainForm form)
     {
         form.ShowActionView(false);
@@ -171,17 +268,20 @@ public static class UnifiedBindingFlowTests
             Application.EnableVisualStyles();
             if (!editOnly) Check(!EditorSession.IsGameRunning, "Close the game before fixture installation tests.");
             output = Path.GetFullPath(args[1]); if (Directory.Exists(output)) throw new Exception("Use a new output directory.");
+            if (args.Contains("--ue4ss-update-only"))
+            {
+                RuntimeUpdateReminders(args[0]);
+                Console.WriteLine("UE4SS update reminders PASS: " + checks + " assertions; screenshots=" + output);
+                return 0;
+            }
             string root = Path.Combine(output, "游戏 fixture"), runtime = Path.Combine(root, @"platform\steam");
             Directory.CreateDirectory(runtime); File.WriteAllText(Path.Combine(runtime, "PBZ.exe"), "fixture, never launched");
             string save = Path.Combine(root, @"ProjectPBZ\Saved\EnhancedInputUserSettings.sav");
             Directory.CreateDirectory(Path.GetDirectoryName(save)); File.Copy(args[0], save);
             string old = Path.Combine(runtime, @"ue4ss\Mods\PBZInputRouter\Scripts"); Directory.CreateDirectory(old);
-            using (var stream = typeof(MainForm).Assembly.GetManifestResourceStream("PBZKeyForge.KeyEnhancement.runtime.zip"))
-            using (var zip = new ZipArchive(stream, ZipArchiveMode.Read))
-            {
-                var entry = zip.GetEntry("runtime/platform/steam/ue4ss/Mods/PBZInputRouter/Scripts/main.lua");
-                using (var input = entry.Open()) using (var file = File.Create(Path.Combine(old, "main.lua"))) input.CopyTo(file);
-            }
+            string bundleScript = Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                @"key-enhancement-runtime\runtime\platform\steam\ue4ss\Mods\PBZInputRouter\Scripts\main.lua");
+            File.Copy(bundleScript, Path.Combine(old, "main.lua"));
             Exception failure = null;
             using (var form = new MainForm(new EditorPreferences(Path.Combine(output, "preferences.txt"))))
             {

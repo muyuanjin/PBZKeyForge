@@ -97,13 +97,24 @@ def public_version(html):
 def public_files(html):
     category = None
     result = []
-    for node in Document(html).root.walk():
+    nodes = list(Document(html).root.walk())
+    details = {node.attrs.get('data-id'): node for node in nodes if node.tag == 'dd' and node.attrs.get('data-id')}
+    for node in nodes:
         text = ' '.join(node.text().split()) if node.tag in ('h2', 'h3') else ''
         if text in ('Main files', 'Optional files', 'Old files', 'Old versions'):
             category = {'Main files': 'main', 'Optional files': 'optional'}.get(text)
         if node.tag == 'dt' and node.attrs.get('data-version'):
+            file_id = node.attrs.get('data-id')
+            detail = details.get(file_id)
+            contents = list(detail.walk()) if detail is not None else []
+            if any(item.has_class('quarantine-notice') for item in contents):
+                status = 'quarantined'
+            elif any(item.tag == 'mod-download-modal' and item.attrs.get('file') for item in contents):
+                status = 'download'
+            else:
+                status = 'unavailable'
             result.append({'category': category, 'version': node.attrs['data-version'],
-                           'id': node.attrs.get('data-id')})
+                           'id': file_id, 'status': status})
     return result
 
 

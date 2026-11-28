@@ -7,6 +7,7 @@ using PBZKeyForge;
 public static class KeyEnhancementInstallationTests
 {
     static int checks;
+    static readonly string Bundle = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"key-enhancement-runtime\runtime\platform\steam");
     static void Check(bool value, string message)
     { checks++; if (!value) throw new Exception(message); }
     static void Reject(Action action, string message)
@@ -32,46 +33,36 @@ public static class KeyEnhancementInstallationTests
     }
     static void CopyLoader(string root)
     {
-        using (var stream = typeof(KeyEnhancementInstallation).Assembly.GetManifestResourceStream("PBZKeyForge.KeyEnhancement.runtime.zip"))
-        using (var archive = new ZipArchive(stream, ZipArchiveMode.Read))
-            foreach (var entry in archive.Entries)
-            {
-                const string prefix = "runtime/platform/steam/";
-                if (!entry.FullName.StartsWith(prefix) || entry.FullName.Contains("/Mods/")) continue;
-                string path = Path.Combine(root, entry.FullName.Substring(prefix.Length).Replace('/', Path.DirectorySeparatorChar));
-                Directory.CreateDirectory(Path.GetDirectoryName(path));
-                using (var input = entry.Open()) using (var output = File.Create(path)) input.CopyTo(output);
-            }
+        var files = Directory.EnumerateFiles(Bundle, "*", SearchOption.AllDirectories)
+            .Where(path => !path.Substring(Bundle.Length).StartsWith(@"\ue4ss\Mods\"));
+        CopyFiles(Bundle, root, files);
+    }
+    static void CopyFiles(string source, string destination, System.Collections.Generic.IEnumerable<string> files)
+    {
+        foreach (string file in files)
+        {
+            string path = Path.Combine(destination, file.Substring(source.Length + 1));
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            File.Copy(file, path);
+        }
     }
     static void InspectPayload(string output)
     {
         string root = Game(output, "payload inspection");
         var installation = new KeyEnhancementInstallation(root);
-        using (var stream = typeof(KeyEnhancementInstallation).Assembly.GetManifestResourceStream("PBZKeyForge.KeyEnhancement.runtime.zip"))
-        using (var archive = new ZipArchive(stream, ZipArchiveMode.Read))
-            foreach (var entry in archive.Entries)
-            {
-                const string prefix = "runtime/platform/steam/ue4ss/Mods/PBZInputRouter/";
-                if (!entry.FullName.StartsWith(prefix, StringComparison.Ordinal) || entry.FullName.EndsWith("/")) continue;
-                string path = Path.Combine(installation.InstallDirectory, entry.FullName.Substring(prefix.Length).Replace('/', Path.DirectorySeparatorChar));
-                Directory.CreateDirectory(Path.GetDirectoryName(path));
-                using (var input = entry.Open()) using (var file = File.Create(path)) input.CopyTo(file);
-            }
+        Check(typeof(KeyEnhancementInstallation).Assembly.GetManifestResourceStream("PBZKeyForge.KeyEnhancement.runtime.zip") == null,
+            "Runtime must be directly visible in the package");
+        string mod = Path.Combine(Bundle, @"ue4ss\Mods\PBZInputRouter");
+        CopyFiles(mod, installation.InstallDirectory, Directory.EnumerateFiles(mod, "*", SearchOption.AllDirectories));
         Check(installation.ReadState() == KeyEnhancementInstallState.Incomplete, "Current payload without configuration must be incomplete.");
         Check(!installation.LoadConfiguration().Enabled, "An unconfigured payload automatically enabled enhancement.");
         string configPath = Path.Combine(installation.InstallDirectory, @"Scripts\router-config.lua");
         File.WriteAllText(configPath, "return {enabled=false}");
         Check(installation.ReadState() == KeyEnhancementInstallState.Conflict, "Lua without its source configuration was accepted for overwrite.");
         Check(File.ReadAllText(configPath) == "return {enabled=false}", "Unowned Lua was not preserved.");
-        using (var stream = typeof(KeyEnhancementInstallation).Assembly.GetManifestResourceStream("PBZKeyForge.KeyEnhancement.runtime.zip"))
-        using (var archive = new ZipArchive(stream, ZipArchiveMode.Read))
-            foreach (string name in new[] { "native-input.lua", "native-abilities.lua", "physical-input.lua", "complete-moves.lua", "object-pool.lua", "resource-costs.lua", "script-context.lua", "stance-input.lua" })
-                Check(archive.Entries.Any(entry => entry.FullName.EndsWith("/Scripts/" + name, StringComparison.Ordinal)),
-                    "Runtime package is missing " + name);
-        using (var stream = typeof(KeyEnhancementInstallation).Assembly.GetManifestResourceStream("PBZKeyForge.KeyEnhancement.runtime.zip"))
-        using (var archive = new ZipArchive(stream, ZipArchiveMode.Read))
-            Check(archive.Entries.Any(entry => entry.FullName.EndsWith("/lib/pbzability-context.dll", StringComparison.Ordinal)),
-                "Runtime package is missing the ability context bridge");
+        foreach (string name in new[] { "native-input.lua", "native-abilities.lua", "physical-input.lua", "complete-moves.lua", "object-pool.lua", "resource-costs.lua", "script-context.lua", "stance-input.lua" })
+            Check(File.Exists(Path.Combine(mod, "Scripts", name)), "Runtime package is missing " + name);
+        Check(File.Exists(Path.Combine(mod, @"lib\pbzability-context.dll")), "Runtime package is missing the ability context bridge");
     }
     static void UpdateAndReinstall(string output)
     {

@@ -33,8 +33,11 @@ class FeedbackAndUpdateTests
     }
     static void Releases()
     {
-        var release = ApplicationRelease.Parse("{\"tag_name\":\"v9.2.1\",\"draft\":false,\"prerelease\":false,\"html_url\":\"" + ProjectLinks.Releases + "\",\"assets\":[{\"name\":\"PBZKeyForge-v9.2.1-presets-only.zip\",\"browser_download_url\":\"ignored\"},{\"name\":\"PBZKeyForge-v9.2.1.zip\",\"browser_download_url\":\"" + ProjectLinks.Project + "/releases/download/v9.2.1/PBZKeyForge-v9.2.1.zip\"}]}");
-        Check(release.Version == "9.2.1" && release.Download.EndsWith("/PBZKeyForge-v9.2.1.zip") && release.IsNewerThan("1.2.3") && !release.IsNewerThan("10.0.0"), "Wrong release or asset selected");
+        string prefix = ProjectLinks.Project + "/releases/download/v9.2.1/PBZKeyForge-v9.2.1";
+        var release = ApplicationRelease.Parse("{\"tag_name\":\"v9.2.1\",\"draft\":false,\"prerelease\":false,\"html_url\":\"" + ProjectLinks.Releases
+            + "\",\"assets\":[{\"name\":\"PBZKeyForge-v9.2.1-nexus.zip\",\"browser_download_url\":\"" + prefix + "-nexus.zip\"},"
+            + "{\"name\":\"PBZKeyForge-v9.2.1-portable.zip\",\"browser_download_url\":\"" + prefix + "-portable.zip\"}]}");
+        Check(release.Version == "9.2.1" && release.Download.EndsWith("/PBZKeyForge-v9.2.1-portable.zip") && release.IsNewerThan("1.2.3") && !release.IsNewerThan("10.0.0"), "Wrong release or asset selected");
     }
     static void Add(ZipArchive zip, string name, byte[] value)
     { using (var stream = zip.CreateEntry(name).Open()) stream.Write(value, 0, value.Length); }
@@ -42,6 +45,8 @@ class FeedbackAndUpdateTests
     {
         string directory = Path.Combine(output, "installed"), staging = Path.Combine(output, "staging"); Directory.CreateDirectory(directory); Directory.CreateDirectory(staging);
         string assembly = typeof(MainForm).Assembly.Location;
+        string app = Path.GetDirectoryName(assembly);
+        string runtime = Path.Combine(app, "key-enhancement-runtime");
         string archive = Path.Combine(output, "update.zip");
         using (var stream = File.Create(archive)) using (var zip = new ZipArchive(stream, ZipArchiveMode.Create))
         {
@@ -49,24 +54,38 @@ class FeedbackAndUpdateTests
             Add(zip, "PBZKeyForge-cli.exe", File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(assembly), "PBZKeyForge-cli.exe")));
             Add(zip, "README.md", System.Text.Encoding.UTF8.GetBytes("new documentation"));
             Add(zip, "configuration.json", System.Text.Encoding.UTF8.GetBytes("must not be installed"));
+            foreach (string path in Directory.EnumerateFiles(runtime, "*", SearchOption.AllDirectories))
+                Add(zip, path.Substring(app.Length + 1).Replace('\\', '/'), File.ReadAllBytes(path));
         }
         string gui = Path.Combine(directory, "PBZKeyForge.exe"), cli = Path.Combine(directory, "PBZKeyForge-cli.exe");
         File.WriteAllText(gui, "previous gui"); File.WriteAllText(cli, "previous cli");
+        string previousRuntime = Path.Combine(directory, "key-enhancement-runtime");
+        Directory.CreateDirectory(previousRuntime);
+        string obsolete = Path.Combine(previousRuntime, "obsolete.lua");
+        File.WriteAllText(obsolete, "previous file");
         File.WriteAllText(Path.Combine(directory, "user-preset.json"), "keep my preset");
         string manifest = ApplicationUpdate.PreparePackage(archive, staging, directory, Program.Version, 0);
         var plan = new JavaScriptSerializer().Deserialize<ApplicationUpdatePlan>(File.ReadAllText(manifest));
-        Check(plan.Files.Length == 3 && !plan.Files.Contains("configuration.json"), "Update includes user or Mod files");
+        Check(plan.Files.Length == 4 && plan.Files.Contains("key-enhancement-runtime") && !plan.Files.Contains("configuration.json"), "Unexpected update files");
         bool rejected = false;
         using (var locked = new FileStream(cli, FileMode.Open, FileAccess.Read, FileShare.Read))
             try { ApplicationUpdate.ApplyPrepared(plan); } catch (IOException) { rejected = true; }
-        Check(rejected && File.ReadAllText(gui) == "previous gui" && File.ReadAllText(cli) == "previous cli" && !File.Exists(Path.Combine(directory, "README.md")), "Failed update did not restore earlier replaced files");
+        Check(rejected && File.ReadAllText(gui) == "previous gui" && File.ReadAllText(cli) == "previous cli"
+            && File.ReadAllText(obsolete) == "previous file" && !File.Exists(Path.Combine(directory, "README.md")), "Failed update did not restore earlier replaced files");
         ApplicationUpdate.ApplyPrepared(plan);
         Check(AssemblyName.GetAssemblyName(gui).Version.ToString(3) == Program.Version && AssemblyName.GetAssemblyName(cli).Version.ToString(3) == Program.Version, "Update did not replace both executables");
         Check(File.ReadAllText(Path.Combine(directory, "user-preset.json")) == "keep my preset" && !File.Exists(Path.Combine(directory, "configuration.json")), "Update changed user data");
+        foreach (string path in Directory.EnumerateFiles(runtime, "*", SearchOption.AllDirectories))
+            Check(File.ReadAllBytes(path).SequenceEqual(File.ReadAllBytes(Path.Combine(directory, path.Substring(app.Length + 1)))), "Update omitted or altered " + path);
+        Check(!File.Exists(obsolete), "Obsolete runtime file remained after updating");
         rejected = false;
         try { ApplicationUpdate.PreparePackage(archive, Path.Combine(output, "wrong-version"), directory, "99.0.0", 0); } catch (InvalidDataException) { rejected = true; }
         Check(rejected, "Different executable version accepted");
-        using (var stream = File.Create(Path.Combine(output, "incomplete.zip"))) using (var zip = new ZipArchive(stream, ZipArchiveMode.Create)) Add(zip, "README.md", new byte[] { 1 });
+        using (var stream = File.Create(Path.Combine(output, "incomplete.zip"))) using (var zip = new ZipArchive(stream, ZipArchiveMode.Create))
+        {
+            Add(zip, "PBZKeyForge.exe", File.ReadAllBytes(assembly));
+            Add(zip, "PBZKeyForge-cli.exe", File.ReadAllBytes(Path.Combine(app, "PBZKeyForge-cli.exe")));
+        }
         rejected = false;
         try { ApplicationUpdate.PreparePackage(Path.Combine(output, "incomplete.zip"), Path.Combine(output, "incomplete"), directory, Program.Version, 0); } catch (InvalidDataException) { rejected = true; }
         Check(rejected, "Incomplete update accepted");

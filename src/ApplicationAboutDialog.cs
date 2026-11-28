@@ -8,14 +8,20 @@ namespace PBZKeyForge
     internal sealed class ApplicationAboutDialog : EditorWindow
     {
         readonly TextBox status;
+#if !NEXUS_RELEASE
         readonly Button check, update;
         readonly Func<bool> canRestart;
         ApplicationRelease latest;
         bool busy;
         public bool RestartForUpdate;
+#else
+        public bool RestartForUpdate { get { return false; } }
+#endif
         public ApplicationAboutDialog(Func<bool> canRestart)
         {
+#if !NEXUS_RELEASE
             this.canRestart = canRestart;
+#endif
             UnifiedBindingUi.Form(this, I18n.Str("app.about"), new Size(760, 480), new Size(680, 450));
             var root = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(22), ColumnCount = 1, RowCount = 6 };
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -26,25 +32,34 @@ namespace PBZKeyForge
             Link(links, "GitHub", ProjectLinks.Project); Link(links, "Nexus Mods", ProjectLinks.Nexus); Link(links, "Kintaro UE4SS", ProjectLinks.Ue4ss); Link(links, "UE4SS", ProjectLinks.Ue4ssUpstream);
             root.Controls.Add(links, 0, 2);
             root.Controls.Add(new Label { Dock = DockStyle.Fill, Text = I18n.Str("app.credits"), ForeColor = EditorTheme.Muted, UseMnemonic = false }, 0, 3);
-            status = new TextBox { Name = "updateStatus", Dock = DockStyle.Fill, Text = I18n.Str("app.updatehint"), ForeColor = EditorTheme.Ink,
+#if NEXUS_RELEASE
+            string hint = "app.nexushint";
+#else
+            string hint = "app.updatehint";
+#endif
+            status = new TextBox { Name = "updateStatus", Dock = DockStyle.Fill, Text = I18n.Str(hint), ForeColor = EditorTheme.Ink,
                 BackColor = EditorTheme.Background, ReadOnly = true, Multiline = true, ScrollBars = ScrollBars.Vertical, BorderStyle = BorderStyle.None };
             root.Controls.Add(status, 0, 4);
             var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft, WrapContents = false };
+            var close = UnifiedBindingUi.Button(I18n.Str("editor.close"), "close"); close.Click += delegate { Close(); };
+#if !NEXUS_RELEASE
             update = UnifiedBindingUi.Button(I18n.Str("app.install"), "installUpdate"); update.Enabled = false;
             ((EditorButton)update).Primary = true; ((EditorButton)update).AccentColor = EditorTheme.KeyEnhancementStrong;
             check = UnifiedBindingUi.Button(I18n.Str("app.check"), "checkUpdate");
-            var close = UnifiedBindingUi.Button(I18n.Str("editor.close"), "close"); close.Click += delegate { Close(); };
             check.Click += async delegate { await Check(); };
             update.Click += async delegate { await Install(); };
-            buttons.Controls.Add(update); buttons.Controls.Add(check); buttons.Controls.Add(close); root.Controls.Add(buttons, 0, 5);
-            Controls.Add(root); CancelButton = close;
+            buttons.Controls.Add(update); buttons.Controls.Add(check);
             FormClosing += delegate(object sender, FormClosingEventArgs e) { if (busy) e.Cancel = true; };
+#endif
+            buttons.Controls.Add(close); root.Controls.Add(buttons, 0, 5);
+            Controls.Add(root); CancelButton = close;
         }
         void Link(FlowLayoutPanel host, string text, string url)
         {
             var link = new LinkLabel { AutoSize = true, Text = text + " ↗", Margin = new Padding(0, 4, 18, 4), LinkColor = EditorTheme.KeyEnhancement, ActiveLinkColor = EditorTheme.Ink };
             link.LinkClicked += delegate { try { ProjectLinks.Open(url); } catch (Exception ex) { ShowFailure(ex.Message); } }; host.Controls.Add(link);
         }
+#if !NEXUS_RELEASE
         async Task Check()
         {
             busy = true; check.Enabled = update.Enabled = false; status.Text = I18n.Str("app.checking");
@@ -72,6 +87,7 @@ namespace PBZKeyForge
             finally { busy = false; check.Enabled = true; update.Enabled = latest != null && canRestart != null; }
             if (RestartForUpdate) Close();
         }
+#endif
         public void ShowFailure(string error)
         {
             status.ForeColor = NoticeCard.Accent;

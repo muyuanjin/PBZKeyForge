@@ -71,8 +71,15 @@ namespace PBZKeyForge
         {
             string action = Option(options, "--action", "status");
             bool gameplay = command == "--gameplay-mod";
+#if NEXUS_RELEASE
+            string[] actions = gameplay ? new[] { "status", "enable", "disable", "uninstall" }
+                : new[] { "status", "enable", "disable", "uninstall", "update" };
+            if (action == "update" && !options.ContainsKey("--archive"))
+                throw new ArgumentException("Use --action update --archive <ue4ss.zip>.");
+#else
             string[] actions = gameplay ? new[] { "status", "enable", "disable", "uninstall" }
                 : new[] { "status", "enable", "disable", "uninstall", "check-update", "update" };
+#endif
             if (!actions.Contains(action)) throw new ArgumentException("--action: " + string.Join(", ", actions));
             if (options.ContainsKey("--archive") && action != "update") throw new ArgumentException("--archive requires --action update.");
             string root = ComponentGameDirectory(source);
@@ -107,19 +114,16 @@ namespace PBZKeyForge
                 string archive = Option(options, "--archive", null);
                 if (archive != null)
                 {
-                    Ue4ssRelease.ReadPackage(archive);
-                    Directory.CreateDirectory(Ue4ssRelease.CacheDirectory);
-                    string cached = Path.Combine(Ue4ssRelease.CacheDirectory, "manual-" + Guid.NewGuid().ToString("N") + ".zip");
-                    File.Copy(archive, cached); archive = cached;
-                    latest = new Ue4ssRelease { Provider = "Manual", Version = Path.GetFileNameWithoutExtension(options["--archive"]),
-                        Asset = Path.GetFileName(options["--archive"]), Published = "", Source = "" };
+                    archive = Ue4ssRelease.CacheLocal(archive, out latest);
                 }
+#if !NEXUS_RELEASE
                 else
                 {
                     latest = Ue4ssRelease.CheckLatest();
                     if (action == "update" && latest.IsNewerThan(installation.CurrentRuntimeRelease()))
                         archive = latest.DownloadPackage(null);
                 }
+#endif
                 if (action == "update" && archive != null) backup = installation.UpdateRuntime(archive, latest);
             }
             bool complete = removed == null || removed.Complete;
@@ -130,7 +134,7 @@ namespace PBZKeyForge
                 directory = installation.InstallDirectory, live = installation.LiveStatus(), running = EditorSession.IsGameRunning,
                 uninstall = removed, currentRuntime = installation.CurrentRuntimeRelease(), latestRuntime = latest, backup = backup,
                 next = !complete ? "Uninstall retained modified/shared files. Inspect uninstall.RetainedFiles; other Mods may still need the loader."
-                    : action == "enable" ? "Bundled runtime installed without online prompts. Start the game, poll --runtime-status, then use --edit --live. Check UE4SS updates explicitly with --action check-update."
+                    : action == "enable" ? "Bundled runtime installed. Start the game, poll --runtime-status, then use --edit --live. Import a newer PBZ UE4SS release with --action update --archive <ue4ss.zip>."
                     : "Component changes take effect on the next launch. Disable retains configuration; uninstall reports removed and retained files."
             }));
             return complete ? 0 : 1;

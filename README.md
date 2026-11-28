@@ -1,4 +1,4 @@
-﻿# PBZKeyForge
+# PBZKeyForge
 
 [Project](https://github.com/muyuanjin/PBZKeyForge) · [Nexus Mods](https://www.nexusmods.com/phantombladezero/mods/402) · [Releases](https://github.com/muyuanjin/PBZKeyForge/releases) · [Kintaro UE4SS](https://github.com/KintaroModding/ue4ss)
 
@@ -8,13 +8,13 @@ A key binding editor for **Phantom Blade Zero** that writes the game's own input
 
 `PBZKeyForge.exe` · single file · no installer · no .NET runtime download · Windows 10/11
 
-![PBZKeyForge 1.3.3 Key Enhancement and independent schemes](assets/screenshots/1.3.3/enhancement-main-en.png)
+![PBZKeyForge 1.3.4 Key Enhancement and independent schemes](assets/screenshots/1.3.4/enhancement-main-en.png)
 
-![PBZKeyForge 1.3.3 additional Phantom Edge actions](assets/screenshots/1.3.3/enhancement-actions-en.png)
+![PBZKeyForge 1.3.4 additional Phantom Edge actions](assets/screenshots/1.3.4/enhancement-actions-en.png)
 
-![PBZKeyForge 1.3.3 per-binding combat settings](assets/screenshots/1.3.3/enhancement-tuning-en.png)
+![PBZKeyForge 1.3.4 per-binding combat settings](assets/screenshots/1.3.4/enhancement-tuning-en.png)
 
-[Feature screenshots in English and Simplified Chinese](assets/screenshots/1.3.3/README.md)
+[Feature screenshots in English and Simplified Chinese](assets/screenshots/1.3.4/README.md)
 
 ---
 
@@ -44,9 +44,9 @@ The in-game screen validates on **save**, not at runtime, and it rejects any bin
 
 ## Updates and credits
 
-Open **More → About and updates** and click **Check for updates** to check the latest stable application release and use **Update and restart** when available. It downloads the complete package, updates GUI/CLI and documentation, and retains saves, personal presets, preferences and game Mod configuration. Failed replacement restores earlier files; GitHub and Nexus Mods links remain available for manual downloads. Game Mod updates are managed separately.
+To move from PBZKeyForge 1.3.3 or earlier, close the editor and extract the entire new ZIP into the application folder. Keep the shared **key-enhancement-runtime** folder beside both EXEs. Back up any personal edits to the supplied preset files before overwriting them.
 
-To upgrade an existing Key Enhancement installation, open **More → About and updates**, click **Check for updates**, and update the application, then close the game. Reopen the editor and use **Update enhancement mod** when offered. Enabling or updating the enhancement checks for a newer PBZ UE4SS package. When an update is offered, you can download it, select a package manually, or continue with the installed runtime. The component menu beside Key Enhancement also has **Check / update UE4SS**. The runtime update backs up replaced files and preserves existing settings and other Mods. Check the release's game compatibility notes before choosing a runtime, especially when the installed runtime version appears as unknown.
+The GitHub portable edition can install subsequent application updates in **More → About and updates**. Update the offline Nexus edition by downloading and extracting the full package. Close the game and choose **Update enhancement mod**. If your UE4SS is older or unidentified, you can install the bundled release offline or update just the mod and dismiss the reminder for your current versions. The **Check / update UE4SS** menu can import a PBZ-compatible ZIP. The GitHub edition also offers online UE4SS updates. Runtime updates back up replaced files and preserve settings and other Mods.
 
 Key Enhancement loads PBZInputRouter through [KintaroModding’s PBZ UE4SS](https://github.com/KintaroModding/ue4ss). It routes supported gameplay inputs; menu, text and unsupported pipelines remain native. Thanks to KintaroModding, the [UE4SS community](https://github.com/UE4SS-RE/RE-UE4SS), protobuf-net, controller artwork contributors and players. Licenses and attribution: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
@@ -163,9 +163,9 @@ Not affiliated with S-Game. Use at your own risk, keep the backup.
 
 ## 简体中文
 
-打开 **更多 → 关于与更新**，点击 **检查更新**，即可检查正式版本并在有更新时下载、重启更新程序，同时更新 GUI、CLI 和说明文件，保留存档、个人预设、偏好及游戏 Mod 配置。替换失败会恢复已替换的旧文件；自动更新失败时，可选择 GitHub 或 Nexus Mods 手动下载。游戏 Mod 更新独立管理。
+从 PBZKeyForge 1.3.3 或更早版本升级，请关闭编辑器，将整个新 ZIP 解压到程序目录，并把共享的 **key-enhancement-runtime** 目录保留在两个 EXE 旁。若直接改过随包附带的预设文件，覆盖前请备份。
 
-升级已有的键位增强时，打开 **更多 → 关于与更新**，点击 **检查更新** 并更新程序，然后退出游戏。重新打开编辑器，出现 **更新增强模组** 时点击该按钮。启用或更新增强模组时，程序会检查新版 PBZ UE4SS。收到更新提示后，可以自动下载、手动选择安装包或继续使用现有运行时。键位增强旁的组件菜单也有 **检查 / 更新 UE4SS**。更新运行时会备份被替换的文件，保留已有设置和其他 Mod。选择运行时前请查看对应版本的游戏兼容说明，尤其是已有运行时显示为未知版本时。
+GitHub 便携版可在 **更多 → 关于与更新** 中安装后续更新。Nexus 版可离线使用，更新时下载并解压完整包。退出游戏后点击 **更新增强模组**，若已有的 UE4SS 较旧或无法识别，可以在弹窗中一并离线升级，也可以只更新模组并勾选 **本版本不再提醒**。在键位增强旁的 **检查 / 更新 UE4SS** 中可导入适配 PBZ 的 ZIP。GitHub 版也支持在线更新 UE4SS。更新运行时会备份被替换的文件，保留设置和其他 Mod。
 
 键位增强通过 [KintaroModding 的影之刃零 UE4SS](https://github.com/KintaroModding/ue4ss) 加载 PBZInputRouter，接管受支持的玩法输入。菜单、文本及未支持的管线仍由游戏执行。感谢 KintaroModding、[UE4SS 社区](https://github.com/UE4SS-RE/RE-UE4SS)、protobuf-net、手柄素材贡献者和玩家反馈。完整许可和致谢见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
 
@@ -175,13 +175,13 @@ Not affiliated with S-Game. Use at your own risk, keep the backup.
 
 键位增强使用 x64 UE4SS，需要最新版 [Microsoft Visual C++ v14 x64 运行库](https://aka.ms/vc14/vc_redist.x64.exe)。启用和更新前会检查实际依赖，缺失或过旧时提供修复提示；普通改键、预设和离线编辑不需要它。
 
-![PBZKeyForge 1.3.3 键位增强与独立方案](assets/screenshots/1.3.3/enhancement-main-zh-Hans.png)
+![PBZKeyForge 1.3.4 键位增强与独立方案](assets/screenshots/1.3.4/enhancement-main-zh-Hans.png)
 
-![PBZKeyForge 1.3.3 影之武装额外动作](assets/screenshots/1.3.3/enhancement-actions-zh-Hans.png)
+![PBZKeyForge 1.3.4 影之武装额外动作](assets/screenshots/1.3.4/enhancement-actions-zh-Hans.png)
 
 ![PBZKeyForge 1.3.2 逐绑定战斗设置](assets/screenshots/1.3.2/enhancement-tuning-zh-Hans.png)
 
-[中英文功能截图](assets/screenshots/1.3.3/README.md)
+[中英文功能截图](assets/screenshots/1.3.4/README.md)
 
 ### 为什么需要它
 

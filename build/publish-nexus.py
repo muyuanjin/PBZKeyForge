@@ -380,10 +380,17 @@ def cleanup_and_order(browser, plan):
 
 def github_release(version):
     release = gh('release', 'view', 'v' + version, '--json', 'url,isDraft,isPrerelease,assets')
-    expected = {'PBZKeyForge-v' + version + '.zip', 'PBZKeyForge-v' + version + '-presets-only.zip'}
-    if release['isDraft'] or release['isPrerelease'] or not expected.issubset({a['name'] for a in release['assets'] if a['size'] > 0}):
-        raise RuntimeError('GitHub must expose the final release and both nonempty archives first.')
-    return release
+    base = 'PBZKeyForge-v' + version
+    assets = {a['name'] for a in release['assets'] if a['size'] > 0}
+    portable = base + '-portable.zip'
+    nexus = base + '-nexus.zip'
+    split = portable in assets or nexus in assets
+    full = nexus if split else base + '.zip'
+    archives = {'main': full, 'optional': base + '-presets-only.zip'}
+    expected = set(archives.values()) | ({portable} if split else set())
+    if release['isDraft'] or release['isPrerelease'] or not expected.issubset(assets):
+        raise RuntimeError('GitHub must expose the final Nexus and preset archives first.')
+    return archives
 
 
 def file_versions(browser, version):
@@ -392,13 +399,22 @@ def file_versions(browser, version):
     return public_files(browser.html(version + '/files.html'))
 
 
+def downloadable_file(files, category, version):
+    for file in files:
+        if file['category'] == category and file['version'] == version:
+            if file['status'] != 'download':
+                raise RuntimeError('Nexus {} {} is {}; inspect the existing entry.'.format(category, version, file['status']))
+            return True
+    return False
+
+
 def publish_files(browser, version):
-    github_release(version)
+    archives = github_release(version)
     status_path = ROOT / 'dist/publishing' / version / 'file-uploads.json'
     state = read_json(status_path) if status_path.exists() else {}
     checked_runtime = False
-    for category, suffix in [('main', ''), ('optional', '-presets-only')]:
-        if any(f['category'] == category and f['version'] == version for f in file_versions(browser, version)):
+    for category, archive in archives.items():
+        if downloadable_file(file_versions(browser, version), category, version):
             print('Already public:', category, version, flush=True)
             state[category] = {'public': True}
             write_json(status_path, state)
@@ -419,7 +435,7 @@ def publish_files(browser, version):
             # Preserve the argument list: no shell interpolation or multiline quoting.
             run(['gh', 'workflow', 'run', 'publish-nexusmods.yml', '--repo', CONFIG['repository'],
                  '-f', 'tag=v' + version, '-f', 'version=' + version,
-                 '-f', 'asset_name=PBZKeyForge-v' + version + suffix + '.zip',
+                 '-f', 'asset_name=' + archive,
                  '-f', 'file_id=' + CONFIG['file_ids'][category], '-f', 'category=' + category,
                  '-f', 'archive_existing_version=false', '-f', 'allow_mod_manager_download=false'])
             matching = browser.wait(lambda: [r for r in gh('run', 'list', '--workflow', 'publish-nexusmods.yml',
@@ -435,9 +451,11 @@ def publish_files(browser, version):
             task = gh('run', 'view', str(task['databaseId']), '--json', 'databaseId,status,conclusion')
         if task['conclusion'] != 'success':
             raise RuntimeError('Nexus upload run {} ended {}. Inspect its upload step and public Files before any retry.'.format(task['databaseId'], task['conclusion']))
-        browser.wait(lambda: any(f['category'] == category and f['version'] == version
-                                for f in file_versions(browser, version)), 'Upload succeeded but public Files is not updated.', seconds=60)
-    print('Both Nexus files are public.', flush=True)
+        files = browser.wait(lambda: [f for f in file_versions(browser, version) if f['category'] == category
+                                      and f['version'] == version and f['status'] != 'unavailable'],
+                             'Nexus has not exposed the uploaded entry with a scan result.', seconds=60)
+        downloadable_file(files, category, version)
+    print('Both Nexus download controls are public.', flush=True)
 
 
 def verify(browser, plan):
@@ -445,7 +463,7 @@ def verify(browser, plan):
     github_release(version)
     files = file_versions(browser, version)
     for category in ('main', 'optional'):
-        if not any(f['version'] == version and f['category'] == category for f in files):
+        if not downloadable_file(files, category, version):
             raise RuntimeError(category + ' file is not public at ' + version)
     browser.navigate(CONFIG['page'] + '?tab=images')
     expected = [i['url'].rsplit('/', 1)[-1] for i in plan['images'] if i['visible']] + [CONFIG['banner'].rsplit('/', 1)[-1]]
@@ -480,7 +498,7 @@ def verify(browser, plan):
                       (ROOT / 'docs/nexus-pinned-post.bbcode.txt').read_text(encoding='utf-8-sig'), re.S)
     if not entry or ' '.join(entry[1].split()) not in ' '.join(text.split()):
         raise RuntimeError('Public sticky version, content or sticky status differs from the source.')
-    report = {'version': version, 'github': True, 'nexus_files': True, 'gallery_order': expected,
+    report = {'version': version, 'github': True, 'nexus_download_controls': True, 'gallery_order': expected,
               'thumbnail': expected[0], 'body_images_loaded': len(loaded), 'sticky': CONFIG['sticky']}
     write_json(ROOT / 'dist/publishing' / version / 'verified.json', report)
     print(json.dumps(report, ensure_ascii=False, indent=2), flush=True)

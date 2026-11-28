@@ -23,7 +23,7 @@ namespace PBZKeyForge
             foreach (var asset in ((object[])data["assets"]).Cast<Dictionary<string, object>>())
             {
                 string name = Convert.ToString(asset["name"]), url = Convert.ToString(asset["browser_download_url"]);
-                if (name == "PBZKeyForge-" + tag + ".zip" && url.StartsWith(ProjectLinks.Project + "/releases/download/", StringComparison.Ordinal))
+                if (name == "PBZKeyForge-" + tag + "-portable.zip" && url.StartsWith(ProjectLinks.Project + "/releases/download/", StringComparison.Ordinal))
                     return new ApplicationRelease { Version = version.ToString(), Page = Convert.ToString(data["html_url"]), Download = url };
             }
             throw new InvalidDataException(I18n.Str("app.invalidupdate"));
@@ -55,6 +55,8 @@ namespace PBZKeyForge
     public static class ApplicationUpdate
     {
         public static readonly string[] PackageFiles = { "PBZKeyForge.exe", "PBZKeyForge-cli.exe", "README.md", "LICENSE", "THIRD-PARTY-NOTICES.md", "docs/cli.md", "docs/key-enhancement.md" };
+        const string Runtime = KeyEnhancementInstallation.BundleDirectory;
+
         public static string Prepare(ApplicationRelease release, string targetDirectory)
         {
             string staging = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PBZKeyForge", "updates", Guid.NewGuid().ToString("N"));
@@ -68,8 +70,10 @@ namespace PBZKeyForge
         public static string PreparePackage(string package, string staging, string targetDirectory, string version, int parent)
         {
             var files = new List<string>();
-            System.IO.Directory.CreateDirectory(Path.Combine(staging, "payload"));
+            string payload = Path.Combine(staging, "payload");
+            System.IO.Directory.CreateDirectory(payload);
             using (var stream = File.OpenRead(package)) using (var zip = new ZipArchive(stream, ZipArchiveMode.Read))
+            {
                 foreach (string name in PackageFiles)
                 {
                     var entry = zip.GetEntry(name);
@@ -78,7 +82,7 @@ namespace PBZKeyForge
                         if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException(I18n.Str("app.invalidupdate"));
                         continue;
                     }
-                    string path = Path.Combine(staging, "payload", name.Replace('/', Path.DirectorySeparatorChar));
+                    string path = Path.Combine(payload, name.Replace('/', Path.DirectorySeparatorChar));
                     System.IO.Directory.CreateDirectory(Path.GetDirectoryName(path));
                     using (var input = entry.Open()) using (var output = File.Create(path)) input.CopyTo(output);
                     if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
@@ -89,6 +93,19 @@ namespace PBZKeyForge
                     }
                     files.Add(name);
                 }
+                foreach (var entry in zip.Entries)
+                {
+                    string name = entry.FullName.Replace('\\', '/');
+                    if (name.EndsWith("/", StringComparison.Ordinal) || !name.StartsWith(Runtime + "/", StringComparison.Ordinal)) continue;
+                    if (!KeyEnhancementInstallation.IsBundlePath(name))
+                        throw new InvalidDataException(I18n.Str("app.invalidupdate"));
+                    string path = Path.Combine(payload, name.Replace('/', Path.DirectorySeparatorChar));
+                    System.IO.Directory.CreateDirectory(Path.GetDirectoryName(path));
+                    using (var input = entry.Open()) using (var output = new FileStream(path, FileMode.CreateNew)) input.CopyTo(output);
+                }
+            }
+            KeyEnhancementInstallation.ReadBundleInventory(payload);
+            files.Add(Runtime);
             string manifest = Path.Combine(staging, "update.json");
             File.WriteAllText(manifest, new JavaScriptSerializer().Serialize(new ApplicationUpdatePlan {
                 Directory = Path.GetFullPath(targetDirectory), Staging = Path.GetFullPath(staging), Version = version, Parent = parent, Files = files.ToArray() }), new UTF8Encoding(false));
@@ -105,10 +122,17 @@ namespace PBZKeyForge
         public static void ApplyPrepared(ApplicationUpdatePlan plan)
         {
             if (plan.Files == null || !plan.Files.Contains("PBZKeyForge.exe") || !plan.Files.Contains("PBZKeyForge-cli.exe")
-                || plan.Files.Any(name => !PackageFiles.Contains(name))) throw new InvalidDataException(I18n.Str("app.invalidupdate"));
+                || !plan.Files.Contains(Runtime) || plan.Files.Any(name => name != Runtime && !PackageFiles.Contains(name)))
+                throw new InvalidDataException(I18n.Str("app.invalidupdate"));
+            string payload = Path.Combine(plan.Staging, "payload");
+            var inventory = KeyEnhancementInstallation.ReadBundleInventory(payload);
+            var replacements = plan.Files.Where(name => name != Runtime)
+                .Concat(new[] { KeyEnhancementInstallation.BundleInventory, KeyEnhancementInstallation.BundleRelease })
+                .Concat(inventory.Select(name => KeyEnhancementInstallation.BundleRuntime + name)).ToArray();
+            var removals = RuntimeFiles(plan.Directory).Except(replacements, StringComparer.OrdinalIgnoreCase).ToArray();
             string backup = Path.Combine(plan.Staging, "backup");
             var changed = new List<string>(); var existed = new HashSet<string>();
-            foreach (string name in plan.Files)
+            foreach (string name in replacements.Concat(removals))
             {
                 string target = Path.Combine(plan.Directory, name.Replace('/', Path.DirectorySeparatorChar));
                 if (!File.Exists(target)) continue;
@@ -117,11 +141,16 @@ namespace PBZKeyForge
             }
             try
             {
-                foreach (string name in plan.Files)
+                foreach (string name in replacements)
                 {
                     string target = Path.Combine(plan.Directory, name.Replace('/', Path.DirectorySeparatorChar));
                     System.IO.Directory.CreateDirectory(Path.GetDirectoryName(target));
-                    ReplaceFile(Path.Combine(plan.Staging, "payload", name.Replace('/', Path.DirectorySeparatorChar)), target);
+                    ReplaceFile(Path.Combine(payload, name.Replace('/', Path.DirectorySeparatorChar)), target);
+                    changed.Add(name);
+                }
+                foreach (string name in removals)
+                {
+                    File.Delete(Path.Combine(plan.Directory, name.Replace('/', Path.DirectorySeparatorChar)));
                     changed.Add(name);
                 }
             }
@@ -139,6 +168,14 @@ namespace PBZKeyForge
                 if (errors.Count > 0) throw new IOException(failure.Message + "\r\n" + string.Join("\r\n", errors));
                 throw;
             }
+        }
+
+        static IEnumerable<string> RuntimeFiles(string application)
+        {
+            string root = Path.Combine(application, Runtime);
+            if (!System.IO.Directory.Exists(root)) yield break;
+            foreach (string path in System.IO.Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+                yield return Runtime + "/" + path.Substring(root.Length + 1).Replace('\\', '/');
         }
 
         static void ReplaceFile(string source, string target)

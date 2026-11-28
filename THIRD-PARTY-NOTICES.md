@@ -33,13 +33,13 @@ terms and any permission required from the relevant rights holders.
 
 ## UE4SS
 
-The build downloads the latest Phantom Blade Zero package from
+The build downloads the pinned Phantom Blade Zero package from
 https://github.com/KintaroModding/ue4ss/releases.
 Upstream: https://github.com/UE4SS-RE/RE-UE4SS. The release identity is recorded
-in the embedded runtime archive (`release.json`) and the installation record.
-Copyright (c) 2022 Narknon. MIT License; complete text in the downloaded package
-and the embedded runtime's `ue4ss/LICENSE`.
-The application includes the runtime, proxy loader, member layout and signatures;
+in `key-enhancement-runtime/release.json` and the installation record.
+Copyright (c) 2022 Narknon. The MIT license is included at
+`key-enhancement-runtime/runtime/platform/steam/ue4ss/LICENSE`.
+The package includes the runtime, proxy loader, member layout and signatures;
 existing UE4SS installations retain their own components and configuration unless
 the player explicitly chooses a runtime update. Updates preserve other Mods and settings.
 

@@ -68,6 +68,18 @@ namespace PBZKeyForge
             if (match.Success) yield return Path.Combine(library, @"steamapps\common", match.Groups[1].Value, SaveName);
         }
 
+        internal static string SteamBuildId(string gameDirectory)
+        {
+            var install = new DirectoryInfo(gameDirectory);
+            var common = install.Parent;
+            if (common == null || common.Parent == null || !common.Name.Equals("common", StringComparison.OrdinalIgnoreCase)) return null;
+            string manifest = ReadText(Path.Combine(common.Parent.FullName, "appmanifest_4115450.acf"));
+            var directory = Regex.Match(manifest, "\"installdir\"\\s*\"([^\"]+)\"", RegexOptions.IgnoreCase);
+            if (!directory.Success || !directory.Groups[1].Value.Equals(install.Name, StringComparison.OrdinalIgnoreCase)) return null;
+            var build = Regex.Match(manifest, "\"buildid\"\\s*\"([0-9]+)\"", RegexOptions.IgnoreCase);
+            return build.Success ? build.Groups[1].Value : null;
+        }
+
         static string ReadText(string path)
         {
             try { return File.Exists(path) ? File.ReadAllText(path) : ""; }

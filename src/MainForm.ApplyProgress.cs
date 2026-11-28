@@ -183,7 +183,13 @@ namespace PBZKeyForge
                     && (!keyEnhancementBaseline.Enabled || keyEnhancementRepair))
                 {
                     if (EditorSession.IsGameRunning) throw new InvalidOperationException(I18n.Str("mod.running"));
-                    if (!await CheckRuntimeUpdate(false)) return false;
+                    if (KeyEnhancementUpdatePending)
+                    {
+                        if (!await OfferBundledRuntimeUpdate()) return false;
+                    }
+#if !NEXUS_RELEASE
+                    else if (!await CheckRuntimeUpdate(false)) return false;
+#endif
                 }
                 var errors = new List<string>();
                 KeyEnhancementUninstallResult uninstallResult = null;

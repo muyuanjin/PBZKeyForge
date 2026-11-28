@@ -1,0 +1,1 @@
+Customize key bindings and combat timing in Phantom Blade Zero. Close the editor and extract the entire ZIP to update. Keep the key-enhancement-runtime folder beside the EXEs. After closing the game, click Update enhancement mod. If the installed UE4SS is older or unidentified, you can install the bundled release right there, offline.

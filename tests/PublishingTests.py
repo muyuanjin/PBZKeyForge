@@ -23,6 +23,7 @@ def module(name, filename):
 
 publish = module('publish_nexus', 'publish-nexus.py')
 privacy = module('release_privacy', 'check-release-privacy.py')
+ARCHIVES = {'main': 'full.zip', 'optional': 'presets.zip'}
 
 
 class PublishingTests(unittest.TestCase):
@@ -33,6 +34,18 @@ class PublishingTests(unittest.TestCase):
         files = public_files(html)
         self.assertEqual([(f['category'], f['version']) for f in files],
                          [('main', '1.3.2'), ('optional', '1.3.1'), (None, '1.3.2')])
+
+    def test_quarantined_entry_is_neither_downloadable_nor_dispatched_again(self):
+        files = public_files('<h2>Main files</h2><dl><dt data-id="1" data-version="1.3.3"></dt>'
+                             '<dd data-id="1"><li class="quarantine-notice"></li></dd></dl>'
+                             '<h2>Optional files</h2><dl><dt data-id="2" data-version="1.3.3"></dt>'
+                             '<dd data-id="2"><mod-download-modal file="{}"></mod-download-modal></dd></dl>')
+        self.assertTrue(publish.downloadable_file(files, 'optional', '1.3.3'))
+        with patch.object(publish, 'github_release', return_value=ARCHIVES), \
+                patch.object(publish, 'file_versions', return_value=files), patch.object(publish, 'gh') as gh:
+            with self.assertRaisesRegex(RuntimeError, 'quarantined'):
+                publish.publish_files(object(), '1.3.3')
+        gh.assert_not_called()
 
     def test_gallery_ignores_header_carousel_and_preserves_order(self):
         self.assertEqual(public_gallery('<img src="header.png"><img id="mod-image-1" src="x/b.png">'
@@ -87,9 +100,10 @@ class PublishingTests(unittest.TestCase):
 
     def test_already_public_files_never_dispatch_action(self):
         with tempfile.TemporaryDirectory() as directory, patch.object(publish, 'ROOT', Path(directory)), \
-                patch.object(publish, 'github_release'), patch.object(publish, 'run') as run, \
+                patch.object(publish, 'github_release', return_value=ARCHIVES), patch.object(publish, 'run') as run, \
                 patch.object(publish, 'file_versions', return_value=[
-                    {'category': 'main', 'version': '1.3.2'}, {'category': 'optional', 'version': '1.3.2'}]):
+                    {'category': 'main', 'version': '1.3.2', 'status': 'download'},
+                    {'category': 'optional', 'version': '1.3.2', 'status': 'download'}]):
             publish.publish_files(object(), '1.3.2')
             run.assert_not_called()
 
@@ -99,7 +113,7 @@ class PublishingTests(unittest.TestCase):
             checkpoint = root / 'dist/publishing/1.3.2/file-uploads.json'
             checkpoint.parent.mkdir(parents=True)
             checkpoint.write_text('{"main":{"dispatch_pending":true}}')
-            with patch.object(publish, 'ROOT', root), patch.object(publish, 'github_release'), \
+            with patch.object(publish, 'ROOT', root), patch.object(publish, 'github_release', return_value=ARCHIVES), \
                     patch.object(publish, 'file_versions', return_value=[]), \
                     patch.object(publish, 'gh', return_value=[]), patch.object(publish, 'run') as run:
                 with self.assertRaisesRegex(RuntimeError, 'uncertain'):
@@ -153,7 +167,7 @@ class PublishingTests(unittest.TestCase):
 
     def test_failed_run_stops_instead_of_reuploading(self):
         with tempfile.TemporaryDirectory() as directory, patch.object(publish, 'ROOT', Path(directory)), \
-                patch.object(publish, 'github_release'), patch.object(publish, 'file_versions', return_value=[]), \
+                patch.object(publish, 'github_release', return_value=ARCHIVES), patch.object(publish, 'file_versions', return_value=[]), \
                 patch.object(publish, 'gh', return_value=[{'displayTitle': 'Nexus v1.3.2 / main',
                              'databaseId': 123, 'status': 'completed', 'conclusion': 'failure'}]), \
                 patch.object(publish, 'run') as run:
